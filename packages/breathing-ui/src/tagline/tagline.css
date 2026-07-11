@@ -1,0 +1,28 @@
+.bsm-tagline {
+  display: inline-block;
+  font-family: var(--bsm-font-hud);
+  font-weight: 600;
+  font-size: clamp(0.55rem, 1.6vh, 0.8rem);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--bsm-paper);
+  background: var(--bsm-ink);
+  padding: 0.28em 1.1em 0.24em 0.9em;
+  clip-path: polygon(2% 0%, 100% 4%, 97% 100%, 0% 92%);
+  white-space: nowrap;
+  user-select: none;
+
+  opacity: 0;
+  transform: translateX(-0.6em) skewX(-4deg);
+  transition:
+    opacity 140ms linear,
+    transform var(--bsm-sel-dur) var(--bsm-ease-pop);
+  transition-delay: 0ms;
+}
+
+.bsm-tagline.is-active {
+  opacity: 1;
+  transform: translateX(0) skewX(-4deg);
+  /* slides in just after the splash pops */
+  transition-delay: 80ms;
+}

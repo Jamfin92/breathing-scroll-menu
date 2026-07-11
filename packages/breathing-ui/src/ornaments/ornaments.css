@@ -1,0 +1,54 @@
+.bsm-compass {
+  pointer-events: none;
+  user-select: none;
+  color: var(--bsm-paper);
+  opacity: 0.55;
+}
+
+.bsm-compass__ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.7;
+}
+
+.bsm-compass__ring--dashed {
+  stroke-dasharray: 3 4;
+}
+
+.bsm-compass__tick {
+  stroke: currentColor;
+  stroke-width: 0.7;
+}
+
+.bsm-compass__text {
+  fill: currentColor;
+  font-family: var(--bsm-font-hud);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+
+.bsm-compass__badge {
+  fill: var(--bsm-paper);
+}
+
+.bsm-compass__badge-glyph {
+  fill: var(--bsm-ink);
+  font-family: var(--bsm-font-display);
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.bsm-scratch-arrow {
+  pointer-events: none;
+  color: var(--bsm-paper);
+  opacity: 0.8;
+}
+
+.bsm-scratch-arrow__stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}

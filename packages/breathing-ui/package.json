@@ -1,0 +1,33 @@
+{
+  "name": "@breathing-ui/react",
+  "version": "0.1.0",
+  "description": "Metaphor-inspired breathing scroll menu components for React. Own the source: copy any component folder into your project.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "src"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens/tokens.css",
+    "./breathing-menu": "./src/breathing-menu/index.ts",
+    "./breathing-text": "./src/breathing-text/index.ts",
+    "./splash-highlight": "./src/splash-highlight/index.ts",
+    "./tagline": "./src/tagline/index.ts",
+    "./command-counter": "./src/command-counter/index.ts",
+    "./hud-panel": "./src/hud-panel/index.ts",
+    "./grunge-backdrop": "./src/grunge-backdrop/index.ts",
+    "./ornaments": "./src/ornaments/index.ts"
+  },
+  "peerDependencies": {
+    "react": "^18 || ^19",
+    "react-dom": "^18 || ^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3"
+  }
+}

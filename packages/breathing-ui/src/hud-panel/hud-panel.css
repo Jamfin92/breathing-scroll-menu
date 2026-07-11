@@ -1,0 +1,73 @@
+.bsm-hud {
+  position: absolute;
+  right: clamp(1rem, 4vw, 3.5rem);
+  bottom: clamp(1rem, 4vh, 2.5rem);
+  min-width: clamp(12rem, 22vw, 18rem);
+  font-family: var(--bsm-font-hud);
+  color: var(--bsm-paper);
+  user-select: none;
+}
+
+.bsm-hud__stats {
+  margin: 0;
+}
+
+.bsm-hud__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5em;
+  border-top: 1px solid rgb(244 239 230 / 0.75);
+  padding: 0.3em 0.2em 0.42em;
+}
+
+.bsm-hud__label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--bsm-paper-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.bsm-hud__icon {
+  display: inline-flex;
+  color: var(--bsm-blood);
+}
+
+.bsm-hud__value {
+  margin: 0;
+  font-family: var(--bsm-font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: 0.02em;
+  text-align: right;
+}
+
+.bsm-hud__hints {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.2em;
+  margin-top: 0.8em;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.bsm-hud__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.bsm-hud__key {
+  font-family: var(--bsm-font-hud);
+  font-size: 0.68rem;
+  line-height: 1;
+  padding: 0.25em 0.5em;
+  border: 1px solid var(--bsm-paper);
+  background: var(--bsm-ink);
+  border-radius: 2px;
+}

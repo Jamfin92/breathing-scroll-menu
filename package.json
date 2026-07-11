@@ -1,0 +1,19 @@
+{
+  "name": "breathing-scroll-menu",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/portfolio",
+    "build": "npm run typecheck && npm run build -w apps/portfolio",
+    "typecheck": "tsc -p packages/breathing-ui && tsc -p apps/portfolio",
+    "preview": "npm run preview -w apps/portfolio"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.61.1",
+    "typescript": "^5.7.3"
+  }
+}

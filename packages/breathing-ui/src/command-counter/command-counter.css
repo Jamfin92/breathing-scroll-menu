@@ -1,0 +1,90 @@
+.bsm-counter {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  /* the reference numeral is ~60% of screen height as a font size; the vw
+     term keeps the sideways glyphs from crowding narrow screens */
+  font-size: max(5rem, min(64vh, 36vw));
+}
+
+.bsm-counter__stack {
+  position: absolute;
+  /* bleed off the top edge like the reference */
+  top: -0.14em;
+  right: 0;
+  line-height: 0.9;
+  /* swing the digit run 90° CCW (reads bottom-to-top, "0" at the bottom),
+     then pull it back on-screen so it hugs the right edge */
+  transform: rotate(-90deg) translateY(-100%);
+  transform-origin: 100% 0;
+  animation: bsm-counter-swap 150ms var(--bsm-ease-pop);
+}
+
+.bsm-counter__numeral {
+  font-family: var(--bsm-font-display);
+  font-weight: 900;
+  /* the reference digits are upright and slightly overlapping */
+  letter-spacing: -0.08em;
+}
+
+.bsm-counter__numeral--paper {
+  color: var(--bsm-paper);
+  opacity: 0.92;
+}
+
+.bsm-counter__numeral--blood {
+  position: absolute;
+  inset: 0;
+  color: var(--bsm-blood);
+  /* pre-rotation coords: lands as the visual lower-right of the digit run,
+     split rising toward the top-right like the reference */
+  clip-path: polygon(0% 35%, 70% 100%, 0% 100%);
+}
+
+.bsm-counter__label {
+  position: absolute;
+  font-family: var(--bsm-font-display);
+  font-weight: 700;
+  font-variant: small-caps;
+  font-size: 0.085em;
+  /* own-em offsets (0.085 counter-em each): starts ~45% down, letters
+     overlapping the numeral's red lobe like the reference */
+  top: 8em;
+  right: 1.6em;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+.bsm-counter__label-layer--paper {
+  color: var(--bsm-paper);
+}
+
+.bsm-counter__label-layer--blood {
+  position: absolute;
+  inset: 0;
+  color: var(--bsm-blood);
+  /* paper where the label crosses the red lobe, blood below it —
+     the switch lands between the A and N like the reference */
+  clip-path: polygon(0% 74%, 100% 70%, 100% 100%, 0% 100%);
+}
+
+@keyframes bsm-counter-swap {
+  /* local -X reads as a downward drop inside the rotated stack */
+  from {
+    transform: rotate(-90deg) translateY(-100%) translateX(-0.08em);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-90deg) translateY(-100%) translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bsm-counter__stack {
+    animation: none;
+  }
+}

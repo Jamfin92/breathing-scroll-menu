@@ -1,0 +1,42 @@
+.bsm-breathing-text {
+  display: inline-block;
+  font-family: var(--bsm-font-display);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.bsm-letter {
+  display: inline-block;
+  transform: rotate(var(--lr)) translateY(var(--ldy)) scale(var(--ls));
+  animation: bsm-breathe var(--ldur, var(--bsm-breathe-dur)) ease-in-out infinite alternate;
+  /* negative delay = every letter starts mid-cycle, staggered */
+  animation-delay: calc(var(--i) * -370ms);
+  will-change: transform;
+}
+
+.bsm-letter--space {
+  min-width: 0.22em;
+}
+
+@keyframes bsm-breathe {
+  from {
+    transform: rotate(var(--lr)) translateY(var(--ldy)) scale(var(--ls));
+  }
+  to {
+    transform: rotate(
+        calc(var(--lr) + 1.6deg * var(--bsm-text-intensity, 0.6) * var(--bsm-breathe-amp, 1))
+      )
+      translateY(
+        calc(var(--ldy) - 0.045em * var(--bsm-text-intensity, 0.6) * var(--bsm-breathe-amp, 1))
+      )
+      scale(calc(var(--ls) * (1 + 0.03 * var(--bsm-text-intensity, 0.6) * var(--bsm-breathe-amp, 1))));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bsm-letter {
+    animation: none;
+  }
+}

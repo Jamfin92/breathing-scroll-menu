@@ -1,0 +1,68 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #0c0a0b;
+  overscroll-behavior: none;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.pf-menu-screen {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  overflow: hidden;
+  transition: transform 250ms ease-in, opacity 250ms ease-in;
+}
+
+.pf-menu-screen.is-leaving {
+  transform: scale(1.06);
+  opacity: 0;
+}
+
+/* abstract stand-in for the reference's character art: a warm glow
+   rising from the lower right — original, no game assets */
+.pf-hero-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(42% 60% at 74% 62%, rgb(244 180 90 / 0.14), transparent 70%),
+    radial-gradient(30% 42% at 80% 40%, rgb(238 58 104 / 0.1), transparent 70%),
+    radial-gradient(50% 70% at 88% 80%, rgb(0 0 0 / 0.55), transparent 75%);
+}
+
+.pf-compass {
+  position: absolute;
+  left: 52%;
+  bottom: -4rem;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* --- small viewports ------------------------------------- */
+
+@media (max-height: 700px) and (min-width: 641px) {
+  .pf-menu-screen .bsm-menu__item {
+    margin-top: -0.1em;
+    font-size: clamp(2rem, min(10vh, 9.5vw), 5rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .pf-compass {
+    display: none;
+  }
+  .bsm-hud {
+    min-width: 0;
+  }
+  .bsm-hud__value {
+    font-size: 1.1rem;
+  }
+}

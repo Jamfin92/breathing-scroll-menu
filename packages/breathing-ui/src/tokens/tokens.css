@@ -1,0 +1,42 @@
+/* ============================================================
+   breathing-ui design tokens
+   Every component reads only these --bsm-* custom properties.
+   Copy this file alongside any component folder you adopt.
+   ============================================================ */
+
+:root {
+  /* --- surfaces & ink ------------------------------------- */
+  --bsm-ink: #0c0a0b;
+  --bsm-ink-soft: #1a1416;
+  --bsm-paper: #f4efe6;
+  --bsm-paper-dim: #cfc8bb;
+  --bsm-blood: #9e1b24;
+  --bsm-blood-deep: #5c0e13;
+
+  /* --- splash palette (paint blobs behind selected items) -- */
+  --bsm-splash-magenta: #d4148c;
+  --bsm-splash-pink: #ee3a68;
+  --bsm-splash-lime: #a9c518;
+  --bsm-splash-crimson: #c8102e;
+  --bsm-splash-white: #f4efe6;
+
+  /* --- typography ------------------------------------------ */
+  --bsm-font-display: "Playfair Display", "Didot", "Bodoni MT", "Georgia", serif;
+  --bsm-font-hud: "Oswald", "Arial Narrow", "Helvetica Neue", system-ui, sans-serif;
+
+  /* --- motion ---------------------------------------------- */
+  --bsm-breathe-dur: 3.4s;
+  --bsm-breathe-amp: 1; /* 0 disables the wobble, static jitter remains */
+  --bsm-sel-dur: 220ms;
+  --bsm-ease-pop: cubic-bezier(0.2, 1.4, 0.35, 1);
+
+  /* --- distress -------------------------------------------- */
+  --bsm-rough-scale: 3; /* feDisplacementMap scale; set 0 to disable */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bsm-breathe-amp: 0;
+    --bsm-sel-dur: 1ms;
+  }
+}

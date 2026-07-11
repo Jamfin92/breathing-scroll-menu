@@ -1,0 +1,86 @@
+.bsm-menu {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  outline: none;
+  touch-action: none;
+}
+
+.bsm-menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 clamp(1rem, 6vw, 5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.bsm-menu__item {
+  /* natural DOM order stacking: lower items paint over the ones above,
+     exactly like the reference cascade */
+  position: relative;
+  /* words overlap vertically like the reference cascade */
+  margin-top: -0.16em;
+  font-size: clamp(2rem, min(12vh, 9.5vw), 9rem);
+  transform: translateX(var(--shift)) rotate(var(--tilt)) scale(var(--emph));
+  transform-origin: 0% 60%;
+  transition:
+    transform var(--bsm-sel-dur) var(--bsm-ease-pop),
+    margin-top var(--bsm-sel-dur) var(--bsm-ease-pop);
+  pointer-events: none; /* rotated boxes overlap — only the label is hot */
+  color: var(--bsm-paper);
+}
+
+.bsm-menu__item:first-child {
+  margin-top: 0;
+}
+
+/* the selection opens local breathing room: the word after the selected
+   one drops down so the splash + tagline stay readable */
+.bsm-menu__item.is-selected + .bsm-menu__item {
+  margin-top: 0.22em;
+}
+
+.bsm-menu__item.is-selected {
+  margin-top: -0.04em;
+}
+
+.bsm-menu__item.is-selected:first-child {
+  margin-top: 0;
+}
+
+.bsm-menu__label {
+  position: relative;
+  display: inline-block;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.bsm-menu__item.is-selected {
+  color: var(--bsm-paper);
+  text-shadow: 0 0.04em 0.12em rgb(0 0 0 / 0.35);
+}
+
+.bsm-menu__item.is-selected.ink-dark {
+  color: var(--bsm-ink);
+  text-shadow: none;
+}
+
+/* unselected items sit as dark-outlined paper words; distant ones dim */
+.bsm-menu__item:not(.is-selected) {
+  text-shadow:
+    0.02em 0.03em 0 rgb(0 0 0 / 0.55);
+}
+
+.bsm-menu__tagline-slot {
+  position: absolute;
+  right: -0.2em;
+  bottom: -0.34em;
+  font-size: max(0.55rem, 0.16em);
+  z-index: 2;
+}
+
+.bsm-menu.is-disabled .bsm-menu__label {
+  cursor: default;
+}

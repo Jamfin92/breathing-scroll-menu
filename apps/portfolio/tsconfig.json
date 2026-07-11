@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@breathing-ui/react": ["../../packages/breathing-ui/src/index.ts"],
+      "@breathing-ui/react/tokens.css": ["../../packages/breathing-ui/src/tokens/tokens.css"],
+      "@breathing-ui/react/*": ["../../packages/breathing-ui/src/*"]
+    },
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "vite.config.ts"]
+}

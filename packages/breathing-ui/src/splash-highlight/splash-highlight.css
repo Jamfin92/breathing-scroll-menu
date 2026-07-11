@@ -1,0 +1,29 @@
+.bsm-splash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  height: 200%;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 50% 50%;
+  transition:
+    transform var(--bsm-sel-dur) var(--bsm-ease-pop),
+    opacity 120ms linear;
+}
+
+.bsm-splash.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bsm-rough-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
