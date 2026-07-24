@@ -1,10 +1,18 @@
-import { useMemo, type CSSProperties, type JSX } from "react";
+import { useEffect, useMemo, type CSSProperties, type JSX } from "react";
 import { BreathingText, hashText } from "../breathing-text";
+import { PaintSplash } from "../paint-splash";
 import { SplashHighlight } from "../splash-highlight";
 import { Tagline } from "../tagline";
 import type { MenuItemConfig } from "./types";
 import { useMenuSelection } from "./useMenuSelection";
 import "./breathing-menu.css";
+
+/**
+ * "breathing" (default): tilted overlapping cascade with per-letter wobble.
+ * "leveled": straight baseline-aligned rows with zoom-on-select + an
+ * animated canvas paint splash behind the selected item.
+ */
+export type BreathingMenuVariant = "breathing" | "leveled";
 
 export interface BreathingMenuProps {
   items: MenuItemConfig[];
@@ -15,6 +23,8 @@ export interface BreathingMenuProps {
   onConfirm: (id: string) => void;
   /** Freeze all input, e.g. while a page is open. */
   disabled?: boolean;
+  /** Visual style. Defaults to "breathing". */
+  variant?: BreathingMenuVariant;
   className?: string;
 }
 
@@ -42,8 +52,10 @@ export function BreathingMenu({
   onSelect,
   onConfirm,
   disabled = false,
+  variant = "breathing",
   className,
 }: BreathingMenuProps): JSX.Element {
+  const leveled = variant === "leveled";
   const selectedIndex = Math.max(
     0,
     items.findIndex((it) => it.id === selectedId),
@@ -59,9 +71,20 @@ export function BreathingMenu({
     enabled: !disabled,
   });
 
+  // a variant switch usually comes from an external control that took
+  // focus on click — reclaim it so keys keep driving the menu
+  useEffect(() => {
+    if (!disabled) containerRef.current?.focus({ preventScroll: true });
+  }, [variant, disabled, containerRef]);
+
   return (
     <nav
-      className={["bsm-menu", disabled ? "is-disabled" : "", className ?? ""]
+      className={[
+        "bsm-menu",
+        leveled ? "bsm-menu--leveled" : "",
+        disabled ? "is-disabled" : "",
+        className ?? "",
+      ]
         .filter(Boolean)
         .join(" ")}
       ref={(el) => {
@@ -85,11 +108,13 @@ export function BreathingMenu({
                 .filter(Boolean)
                 .join(" ")}
               style={
-                {
-                  "--tilt": `${item.tilt ?? TILTS[i % TILTS.length]}deg`,
-                  "--shift": `${SHIFTS[i % SHIFTS.length]}em`,
-                  "--emph": emphasisFor(dist),
-                } as CSSProperties
+                leveled
+                  ? undefined
+                  : ({
+                      "--tilt": `${item.tilt ?? TILTS[i % TILTS.length]}deg`,
+                      "--shift": `${SHIFTS[i % SHIFTS.length]}em`,
+                      "--emph": emphasisFor(dist),
+                    } as CSSProperties)
               }
             >
               <span
@@ -101,11 +126,31 @@ export function BreathingMenu({
                   onConfirm(item.id);
                 }}
               >
-                <SplashHighlight color={item.splash} seed={seeds[i]} active={selected} />
-                <BreathingText text={item.label} seed={seeds[i]} />
-                <span className="bsm-menu__tagline-slot">
-                  <Tagline text={item.tagline} active={selected} />
-                </span>
+                {leveled ? (
+                  <>
+                    <span className="bsm-menu__text">
+                      {selected && (
+                        <span className="bsm-menu__splash-slot" aria-hidden="true">
+                          <PaintSplash
+                            color={item.splash}
+                            seed={seeds[i]! % 997}
+                            active={selected}
+                          />
+                        </span>
+                      )}
+                      {item.label}
+                    </span>
+                    <span className="bsm-menu__subtitle">{item.tagline}</span>
+                  </>
+                ) : (
+                  <>
+                    <SplashHighlight color={item.splash} seed={seeds[i]} active={selected} />
+                    <BreathingText text={item.label} seed={seeds[i]} />
+                    <span className="bsm-menu__tagline-slot">
+                      <Tagline text={item.tagline} active={selected} />
+                    </span>
+                  </>
+                )}
               </span>
             </li>
           );

@@ -46,10 +46,44 @@ body {
   pointer-events: none;
 }
 
+/* nav style switch, tucked into the free bottom-left corner */
+.pf-style-toggle {
+  position: absolute;
+  left: clamp(1rem, 4vw, 3.5rem);
+  bottom: clamp(1rem, 4vh, 2.5rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  font-family: var(--bsm-font-hud);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--bsm-paper-dim);
+  background: none;
+  border: 0;
+  padding: 0.4em 0;
+  cursor: pointer;
+}
+
+.pf-style-toggle__value {
+  color: var(--bsm-paper);
+  border: 1px solid var(--bsm-paper);
+  background: var(--bsm-ink);
+  border-radius: 2px;
+  padding: 0.25em 0.5em;
+  letter-spacing: 0.12em;
+}
+
+.pf-style-toggle:hover .pf-style-toggle__value,
+.pf-style-toggle:focus-visible .pf-style-toggle__value {
+  border-color: var(--bsm-blood);
+}
+
 /* --- small viewports ------------------------------------- */
 
 @media (max-height: 700px) and (min-width: 641px) {
-  .pf-menu-screen .bsm-menu__item {
+  .pf-menu-screen .bsm-menu:not(.bsm-menu--leveled) .bsm-menu__item {
     margin-top: -0.1em;
     font-size: clamp(2rem, min(10vh, 9.5vw), 5rem);
   }

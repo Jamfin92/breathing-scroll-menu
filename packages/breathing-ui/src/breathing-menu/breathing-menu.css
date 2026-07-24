@@ -84,3 +84,108 @@
 .bsm-menu.is-disabled .bsm-menu__label {
   cursor: default;
 }
+
+/* ===== leveled variant ====================================
+   Straight baseline-aligned rows, zoom-on-select, canvas paint
+   splash. Selectors are grouped at >=3 classes so they out-rank
+   the cascade rules above (e.g. `.is-selected + .bsm-menu__item`). */
+
+.bsm-menu--leveled .bsm-menu__list {
+  gap: 0.35rem;
+}
+
+.bsm-menu--leveled .bsm-menu__item,
+.bsm-menu--leveled .bsm-menu__item:first-child,
+.bsm-menu--leveled .bsm-menu__item.is-selected,
+.bsm-menu--leveled .bsm-menu__item.is-selected:first-child,
+.bsm-menu--leveled .bsm-menu__item.is-selected + .bsm-menu__item {
+  margin-top: 0;
+  transform: none;
+  transform-origin: left center;
+  font-size: var(--bsm-leveled-font);
+  transition:
+    font-size var(--bsm-leveled-dur) var(--bsm-ease-swoop),
+    color 0.3s ease;
+}
+
+.bsm-menu--leveled .bsm-menu__item.is-selected,
+.bsm-menu--leveled .bsm-menu__item.is-selected:first-child {
+  font-size: var(--bsm-leveled-font-sel);
+}
+
+.bsm-menu--leveled .bsm-menu__label {
+  display: flex;
+  align-items: baseline; /* label + tagline share a baseline */
+  gap: 0.6em;
+  line-height: 0.9;
+}
+
+.bsm-menu--leveled .bsm-menu__text {
+  position: relative;
+  font-family: var(--bsm-font-display);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  user-select: none;
+  isolation: isolate; /* keeps the z-index:-1 splash behind this text only */
+}
+
+.bsm-menu--leveled .bsm-menu__splash-slot {
+  position: absolute;
+  left: -2vw;
+  top: -75%;
+  width: 45vw;
+  height: 250%;
+  z-index: -1;
+  pointer-events: none;
+  animation: bsm-splash-slot-in 0.4s ease;
+}
+
+@keyframes bsm-splash-slot-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bsm-menu--leveled .bsm-menu__subtitle {
+  font-family: var(--bsm-font-hud);
+  font-size: clamp(0.55rem, 0.9vw, 0.75rem);
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgb(244 239 230 / 0.55);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-15px);
+  transition:
+    opacity 0.35s ease var(--bsm-leveled-sub-delay),
+    transform 0.35s ease var(--bsm-leveled-sub-delay);
+}
+
+.bsm-menu--leveled .bsm-menu__item.is-selected .bsm-menu__subtitle {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* soften the cascade's hard-offset shadows to the ported look */
+.bsm-menu--leveled .bsm-menu__item:not(.is-selected) {
+  color: rgb(244 239 230 / 0.7);
+  text-shadow: 1px 1px 2px rgb(0 0 0 / 0.4);
+  filter: brightness(0.85);
+}
+
+.bsm-menu--leveled .bsm-menu__item.is-selected {
+  text-shadow:
+    2px 3px 8px rgb(0 0 0 / 0.6),
+    0 0 30px rgb(0 0 0 / 0.2);
+}
+
+.bsm-menu--leveled .bsm-menu__item.is-selected.ink-dark {
+  text-shadow: none;
+}

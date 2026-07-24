@@ -16,6 +16,7 @@
     "./breathing-menu": "./src/breathing-menu/index.ts",
     "./breathing-text": "./src/breathing-text/index.ts",
     "./splash-highlight": "./src/splash-highlight/index.ts",
+    "./paint-splash": "./src/paint-splash/index.ts",
     "./tagline": "./src/tagline/index.ts",
     "./command-counter": "./src/command-counter/index.ts",
     "./hud-panel": "./src/hud-panel/index.ts",

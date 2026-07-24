@@ -32,11 +32,20 @@
 
   /* --- distress -------------------------------------------- */
   --bsm-rough-scale: 3; /* feDisplacementMap scale; set 0 to disable */
+
+  /* --- leveled variant (alternate nav style) ---------------- */
+  --bsm-leveled-font: clamp(1.1rem, 2.6vw, 2rem); /* unselected label */
+  --bsm-leveled-font-sel: clamp(2.7rem, 6.2vw, 5rem); /* selected (~3x) */
+  --bsm-leveled-dur: 450ms;
+  --bsm-ease-swoop: cubic-bezier(0.16, 1, 0.3, 1);
+  --bsm-leveled-sub-delay: 150ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --bsm-breathe-amp: 0;
     --bsm-sel-dur: 1ms;
+    --bsm-leveled-dur: 1ms;
+    --bsm-leveled-sub-delay: 0ms;
   }
 }

@@ -6,8 +6,10 @@ import {
   GrungeBackdrop,
   HudPanel,
   RoughFilterDefs,
+  type BreathingMenuVariant,
 } from "@breathing-ui/react";
 import { MENU_ITEMS, SECTION_IDS, type SectionId } from "./menu.config";
+import { StyleToggle } from "./StyleToggle";
 import { Projects } from "./sections/Projects";
 import { Research } from "./sections/Research";
 import { Stack } from "./sections/Stack";
@@ -37,12 +39,32 @@ function viewFromHash(): View {
   return (SECTION_IDS as string[]).includes(id) ? (id as SectionId) : "menu";
 }
 
+const VARIANT_KEY = "pf-menu-variant";
+
+function readVariant(): BreathingMenuVariant {
+  try {
+    return localStorage.getItem(VARIANT_KEY) === "leveled" ? "leveled" : "breathing";
+  } catch {
+    return "breathing";
+  }
+}
+
 export default function App(): JSX.Element {
   const [view, setView] = useState<View>(viewFromHash);
   const [selectedId, setSelectedId] = useState<string>(
     viewFromHash() === "menu" ? MENU_ITEMS[0]!.id : viewFromHash(),
   );
   const [leaving, setLeaving] = useState(false);
+  const [menuVariant, setMenuVariant] = useState<BreathingMenuVariant>(readVariant);
+
+  const changeVariant = useCallback((v: BreathingMenuVariant) => {
+    setMenuVariant(v);
+    try {
+      localStorage.setItem(VARIANT_KEY, v);
+    } catch {
+      /* storage unavailable — the toggle still works for this session */
+    }
+  }, []);
 
   // keep view in sync with the address bar (back button, deep links)
   useEffect(() => {
@@ -93,6 +115,7 @@ export default function App(): JSX.Element {
             onSelect={setSelectedId}
             onConfirm={goTo}
             disabled={leaving}
+            variant={menuVariant}
           />
           <CommandCounter index={selectedIndex} />
           <HudPanel
@@ -108,6 +131,7 @@ export default function App(): JSX.Element {
           <div className="pf-compass">
             <CompassCircle text="AI ENGINEER • PORTFOLIO • 2026" badge="J" size={230} />
           </div>
+          <StyleToggle variant={menuVariant} onChange={changeVariant} />
         </main>
       ) : (
         <ActiveSection
