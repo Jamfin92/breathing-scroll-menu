@@ -10,7 +10,9 @@ React component library plus a demo portfolio site for an AI engineer.
 - `apps/portfolio` — the demo site: a full-screen top-down nav
   (PROJECTS · RESEARCH · STACK · INTERESTS · ABOUT ME · CONTACT) where each
   header is a huge breathing serif word with a paint-splash selection
-  highlight, hash-routed to simple content sections.
+  highlight, hash-routed to simple content sections. Behind it all sits a live
+  canvas pigment simulation that swirls as you scroll and takes on the
+  selected item's colour.
 
 ## Run it
 
@@ -31,7 +33,7 @@ npm run preview    # serve the production build
 
 | Input | Action |
 |---|---|
-| Mouse wheel / trackpad | Move selection one item per notch |
+| Mouse wheel / trackpad | Move selection one item per notch, and push the backdrop pigment |
 | ↑ ↓ / W S | Move selection (wraps) |
 | Home / End | Jump to first / last |
 | Enter / Space / click | Open the selected section |
@@ -44,7 +46,8 @@ static distressed look with instant transitions instead.
 
 - The reference video in the repo root is used as a **visual reference only** —
   no game assets, art, or fonts are shipped; the backdrop and splashes are
-  original CSS/SVG, and the typefaces are OFL Google Fonts (Playfair Display,
-  Oswald).
+  original CSS/SVG and hand-written canvas, and the typefaces are OFL Google
+  Fonts (Playfair Display, Oswald). No third-party rendering or animation
+  libraries — the pigment simulation is plain 2D canvas.
 - The portfolio content in `apps/portfolio/src/content.ts` is placeholder —
   swap in your real projects/links.

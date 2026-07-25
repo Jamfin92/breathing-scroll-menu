@@ -27,15 +27,13 @@ body {
   opacity: 0;
 }
 
-/* abstract stand-in for the reference's character art: a warm glow
-   rising from the lower right — original, no game assets */
+/* Depth shaping over the pigment field: the coloured glows that used to stand
+   in for the reference's character art are now the live canvas simulation
+   underneath, so only the black lower-right falloff remains here. */
 .pf-hero-shade {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(42% 60% at 74% 62%, rgb(244 180 90 / 0.14), transparent 70%),
-    radial-gradient(30% 42% at 80% 40%, rgb(238 58 104 / 0.1), transparent 70%),
-    radial-gradient(50% 70% at 88% 80%, rgb(0 0 0 / 0.55), transparent 75%);
+  background: radial-gradient(50% 70% at 88% 80%, rgb(0 0 0 / 0.55), transparent 75%);
 }
 
 .pf-compass {

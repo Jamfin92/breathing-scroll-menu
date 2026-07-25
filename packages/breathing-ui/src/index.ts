@@ -4,6 +4,7 @@ export { BreathingMenu, useMenuSelection, type BreathingMenuProps, type Breathin
 export { BreathingText, mulberry32, hashText, letterJitters, type BreathingTextProps, type LetterJitter } from "./breathing-text";
 export { SplashHighlight, RoughFilterDefs, BLOBS, type SplashHighlightProps, type BlobVariant } from "./splash-highlight";
 export { PaintSplash, DEFAULT_PAINT_SPLASH, type PaintSplashProps, type PaintSplashConfig } from "./paint-splash";
+export { PigmentField, DEFAULT_PIGMENT_FIELD, type PigmentFieldProps, type PigmentFieldConfig } from "./pigment-field";
 export { Tagline, type TaglineProps } from "./tagline";
 export { CommandCounter, type CommandCounterProps } from "./command-counter";
 export { HudPanel, type HudPanelProps, type HudStat, type HudHint } from "./hud-panel";

@@ -71,6 +71,8 @@ To adopt a component without the dependency:
 | BreathingMenu | `breathing-menu/` | `breathing-text/`, `splash-highlight/`, `tagline/` |
 | BreathingText | `breathing-text/` | — |
 | SplashHighlight | `splash-highlight/` | — |
+| PaintSplash | `paint-splash/` | — |
+| PigmentField | `pigment-field/` | `breathing-text/` (for `mulberry32`/`hashText`) |
 | Tagline | `tagline/` | — |
 | CommandCounter | `command-counter/` | — |
 | HudPanel | `hud-panel/` | — |
@@ -88,6 +90,8 @@ lists. Everything else is standalone.
 | `useMenuSelection` | The input logic on its own, if you're building a custom menu. Non-passive wheel handling with accumulation + cooldown. |
 | `BreathingText` | Per-letter distressed, breathing display text. `intensity` (wobble), `jitter` (static distress), `seed` (deterministic). |
 | `SplashHighlight` | Organic paint-splash blob (4 variants + droplets), pops in behind the active item. |
+| `PaintSplash` | Canvas splash used by the `leveled` menu variant: a seeded painterly body with droplets and spray that breathes and drifts. |
+| `PigmentField` | Full-bleed canvas of drifting pigment. Churns on its own, swirls with each wheel notch, and blooms into `accent` whenever `pulse` changes. Drop it in a positioned parent — e.g. `GrungeBackdrop`'s slot. |
 | `RoughFilterDefs` | Shared SVG displacement filter for roughened edges. Render once. |
 | `Tagline` | The small black caps strip ("TAKE INVENTORY" energy). |
 | `CommandCounter` | Giant split-color numeral rotated 90° CCW, bleeding off the top-right like the reference, with an upright-letter vertical label over its edge. |
@@ -116,6 +120,13 @@ Override any token after importing `tokens.css`:
 - Letter spans are `aria-hidden`; the word carries `aria-label`.
 - `prefers-reduced-motion: reduce` disables the wobble and snap-speeds
   transitions; the static distressed look is preserved.
+- The canvas effects honour it too: `PaintSplash` and `PigmentField` each paint
+  a single static frame and start no animation loop. `PigmentField` also
+  subscribes to the media query, so toggling the preference mid-session takes
+  effect without a reload, and it stops reacting to the wheel entirely.
+- `PigmentField` pauses its loop while the tab is hidden and clamps catch-up to
+  4 simulation steps per frame, so returning to a backgrounded tab never
+  produces a lurch.
 
 ## License
 

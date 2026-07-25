@@ -5,6 +5,7 @@ import {
   CompassCircle,
   GrungeBackdrop,
   HudPanel,
+  PigmentField,
   RoughFilterDefs,
   type BreathingMenuVariant,
 } from "@breathing-ui/react";
@@ -99,11 +100,15 @@ export default function App(): JSX.Element {
   const selectedIndex = Math.max(0, MENU_ITEMS.findIndex((m) => m.id === selectedId));
   const activeItem = view !== "menu" ? MENU_ITEMS.find((m) => m.id === view) : undefined;
   const ActiveSection = view !== "menu" ? SECTIONS[view] : undefined;
+  // the backdrop field tints to whatever is in focus — the highlighted menu
+  // item, or the section you are actually reading
+  const fieldAccent = activeItem?.splash ?? MENU_ITEMS[selectedIndex]!.splash;
 
   return (
     <>
       <RoughFilterDefs />
       <GrungeBackdrop>
+        <PigmentField accent={fieldAccent} pulse={view === "menu" ? selectedId : view} />
         <div className="pf-hero-shade" />
       </GrungeBackdrop>
 
