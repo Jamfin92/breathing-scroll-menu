@@ -103,12 +103,24 @@ export default function App(): JSX.Element {
   // the backdrop field tints to whatever is in focus — the highlighted menu
   // item, or the section you are actually reading
   const fieldAccent = activeItem?.splash ?? MENU_ITEMS[selectedIndex]!.splash;
+  // …and its accent band sits at that thing's height, so the colour is always
+  // behind content. The menu cascade runs roughly 18%–80% down the viewport;
+  // a section puts its title up top instead.
+  const fieldFocus =
+    view === "menu"
+      ? 0.18 + (selectedIndex / Math.max(1, MENU_ITEMS.length - 1)) * 0.62
+      : 0.26;
 
   return (
     <>
       <RoughFilterDefs />
       <GrungeBackdrop>
-        <PigmentField accent={fieldAccent} pulse={view === "menu" ? selectedId : view} />
+        <PigmentField
+          accent={fieldAccent}
+          focus={fieldFocus}
+          pulse={view === "menu" ? selectedId : view}
+          maskToWash
+        />
         <div className="pf-hero-shade" />
       </GrungeBackdrop>
 

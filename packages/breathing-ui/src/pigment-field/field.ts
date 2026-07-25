@@ -19,6 +19,9 @@ const CURL_GAIN = 34;
 /** Seconds for a wheel impulse to decay to ~1/e of its initial strength. */
 const WHEEL_DECAY = 0.26;
 
+/** Seconds for the accent band to close ~63% of the gap to a new focus. */
+const FOCUS_EASE = 0.22;
+
 export interface Rgb {
   r: number;
   g: number;
@@ -48,6 +51,10 @@ export interface FieldState {
   wheel: number;
   /** Rotates the wheel impulse's swirl so repeated notches don't stack identically. */
   wheelPhase: number;
+  /** Height of the accent band, 0–1, gliding toward {@link FieldState.focusTarget}. */
+  focus: number;
+  /** Where the band is headed — see {@link setFocus}. */
+  focusTarget: number;
 }
 
 export function createField(cols: number, rows: number, seed: number): FieldState {
@@ -70,6 +77,8 @@ export function createField(cols: number, rows: number, seed: number): FieldStat
     time: 0,
     wheel: 0,
     wheelPhase: 0,
+    focus: 0.5,
+    focusTarget: 0.5,
   };
 }
 
@@ -120,36 +129,51 @@ export function pushWheel(f: FieldState, deltaY: number, cfg: PigmentFieldConfig
 }
 
 /**
- * Stamp a burst of accent dye plus an outward push, centred on `(cx, cy)` in
- * normalised 0–1 coordinates. Called when the selection changes.
+ * Aim the accent band at a new height, 0 (top) to 1 (bottom). It glides there
+ * over ~{@link FOCUS_EASE} seconds rather than jumping, so stepping through a
+ * menu drags the colour down the mass with the selection.
  */
-export function stampPulse(
-  f: FieldState,
-  cfg: PigmentFieldConfig,
-  cx: number,
-  cy: number,
-  radius: number,
-): void {
+export function setFocus(f: FieldState, y: number): void {
+  f.focusTarget = y < 0 ? 0 : y > 1 ? 1 : y;
+}
+
+/** How far right the wash reaches at normalised height `v`. */
+function washReach(cfg: PigmentFieldConfig, v: number): number {
+  return cfg.washReachTop + (cfg.washReachBottom - cfg.washReachTop) * v;
+}
+
+/** Smooth 0→1 ramp over `e` at both ends, so the wash clears the frame edge. */
+function edgeFade(v: number, e: number): number {
+  const t = Math.min(v, 1 - v) / e;
+  return t >= 1 ? 1 : t * t * (3 - 2 * t);
+}
+
+/**
+ * Stamp a burst of accent dye across the wash at the *target* focus height,
+ * plus an outward shove so the new colour reads as paint thrown rather than
+ * cross-faded. Landing it on the target rather than the eased position means
+ * the colour arrives at the newly selected item immediately and the standing
+ * band catches up behind it.
+ */
+export function stampPulse(f: FieldState, cfg: PigmentFieldConfig): void {
   const { cols, rows } = f;
-  const px = cx * cols;
-  const py = cy * rows;
-  const rad = radius * cols;
-  const rad2 = rad * rad;
+  const cy = f.focusTarget * rows;
+  const bandR = Math.max(2, cfg.focusBand * rows * 1.4);
 
   for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const dx = x - px;
-      const dy = (y - py) * (cols / rows) * 0.6; // keep the blob wide, not tall
-      const d2 = dx * dx + dy * dy;
-      if (d2 > rad2) continue;
-      const falloff = 1 - Math.sqrt(d2) / rad;
-      const soft = falloff * falloff;
+    const dy = (y - cy) / bandR;
+    if (dy <= -1 || dy >= 1) continue;
+    const near = 1 - Math.abs(dy);
+    const band = near * near;
+    const v = rows > 1 ? y / (rows - 1) : 0;
+    const reach = washReach(cfg, v) * cols;
+
+    for (let x = 0; x < cols && x < reach; x++) {
+      const w = band * (1 - x / reach);
       const i = y * cols + x;
-      f.dyeAccent[i] = Math.min(1.6, f.dyeAccent[i]! + soft * cfg.pulseDye);
-      // a gentle bloom outward so the new colour visibly arrives
-      const d = Math.sqrt(d2) || 1;
-      f.vx[i] = f.vx[i]! + (dx / d) * soft * 9;
-      f.vy[i] = f.vy[i]! + ((y - py) / d) * soft * 9;
+      f.dyeAccent[i] = Math.min(1.6, f.dyeAccent[i]! + w * cfg.pulseDye);
+      f.vx[i] = f.vx[i]! + w * 14;
+      f.vy[i] = f.vy[i]! + (dy >= 0 ? 1 : -1) * w * 6;
     }
   }
 }
@@ -194,6 +218,7 @@ function advect(
 export function stepField(f: FieldState, cfg: PigmentFieldConfig, dt: number): void {
   const { cols, rows, vx, vy } = f;
   f.time += dt;
+  f.focus += (f.focusTarget - f.focus) * Math.min(1, dt / FOCUS_EASE);
 
   // --- forces: ambient curl + wheel impulse ------------------------------
   const noiseScale = 6 / cols; // ~6 lattice cells across the field
@@ -258,40 +283,43 @@ export function stepField(f: FieldState, cfg: PigmentFieldConfig, dt: number): v
     f.dyeAccent[i] = f.dyeAccent[i]! * fade;
   }
 
-  // Two standing sources keep pigment in the frame: the upper-left wash that
-  // echoes the grunge backdrop, and the lower-right glow that stands in for
-  // the reference's character art.
-  refill(f, cfg, 0.2, 0.3, 0.34, 1);
-  refill(f, cfg, 0.74, 0.62, 0.26, 0.75);
+  feed(f, cfg);
 
   f.wheel *= Math.exp(-dt / WHEEL_DECAY);
   if (Math.abs(f.wheel) < 1e-4) f.wheel = 0;
 }
 
-function refill(
-  f: FieldState,
-  cfg: PigmentFieldConfig,
-  cx: number,
-  cy: number,
-  radius: number,
-  weight: number,
-): void {
+/**
+ * The standing sources that keep pigment in the frame. Both are shaped like
+ * the torn wash the field sits on — strongest at the left edge, thinning as
+ * they lean toward the tear — rather than being blobs parked at fixed points.
+ * That matters: a source placed past the tear paints a glow into the dark half
+ * of the frame with nothing behind it to belong to.
+ *
+ * `dyeAccent` is confined to a band at `focus`, so the selected item's colour
+ * reads as a tint sweeping through the mass at the height of the thing you
+ * actually selected.
+ */
+function feed(f: FieldState, cfg: PigmentFieldConfig): void {
   const { cols, rows } = f;
-  const px = cx * cols;
-  const py = cy * rows;
-  const rad = radius * cols;
-  const rad2 = rad * rad;
-  const amount = cfg.refill * weight;
+  const cy = f.focus * rows;
+  const bandR = Math.max(2, cfg.focusBand * rows);
 
   for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const dx = x - px;
-      const dy = (y - py) * (cols / rows);
-      const d2 = dx * dx + dy * dy;
-      if (d2 > rad2) continue;
-      const falloff = 1 - Math.sqrt(d2) / rad;
+    const v = rows > 1 ? y / (rows - 1) : 0;
+    const shoulder = edgeFade(v, 0.08);
+    const reach = washReach(cfg, v) * cols;
+    const dy = Math.abs(y - cy) / bandR;
+    const band = dy >= 1 ? 0 : (1 - dy) * (1 - dy);
+
+    for (let x = 0; x < cols && x < reach; x++) {
+      const across = 1 - x / reach;
+      const w = across * across * shoulder;
       const i = y * cols + x;
-      f.dyeBase[i] = Math.min(1.2, f.dyeBase[i]! + falloff * falloff * amount);
+      f.dyeBase[i] = Math.min(1.2, f.dyeBase[i]! + w * cfg.refill);
+      if (band > 0) {
+        f.dyeAccent[i] = Math.min(1.2, f.dyeAccent[i]! + w * band * cfg.accentRefill);
+      }
     }
   }
 }

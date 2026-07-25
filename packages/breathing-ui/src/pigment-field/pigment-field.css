@@ -12,3 +12,10 @@
      the blend costs almost nothing. The equivalent softening is done on the
      160x90 grid instead — see `smoothPasses` in config.ts. */
 }
+
+/* Opt-in mask (the `maskToWash` prop) matching GrungeBackdrop's crimson wash.
+   Sharing one torn edge is what makes the pigment read as the living surface
+   of that mass rather than a separate glow floating over the composition. */
+.bsm-pigment-field--wash {
+  clip-path: var(--bsm-wash-clip);
+}

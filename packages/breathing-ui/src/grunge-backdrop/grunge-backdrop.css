@@ -16,10 +16,7 @@
   background:
     radial-gradient(120% 90% at 18% 30%, var(--bsm-blood) 0%, var(--bsm-blood-deep) 55%, transparent 78%),
     linear-gradient(155deg, var(--bsm-blood-deep) 0%, transparent 60%);
-  clip-path: polygon(
-    0% 0%, 74% 0%, 68% 12%, 72% 24%, 62% 38%,
-    66% 52%, 55% 64%, 58% 78%, 48% 90%, 50% 100%, 0% 100%
-  );
+  clip-path: var(--bsm-wash-clip);
 }
 
 /* painterly mottling — big soft dark blotches over the wash */

@@ -4,6 +4,7 @@ export {
   createField,
   stepField,
   stampPulse,
+  setFocus,
   pushWheel,
   renderField,
   type FieldState,

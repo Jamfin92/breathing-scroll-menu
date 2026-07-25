@@ -27,11 +27,21 @@
   /* --- motion ---------------------------------------------- */
   --bsm-breathe-dur: 3.4s;
   --bsm-breathe-amp: 1; /* 0 disables the wobble, static jitter remains */
+  --bsm-splash-dur: 4.2s; /* idle breathe of a paint blob; mirrored in SplashHighlight.tsx */
   --bsm-sel-dur: 220ms;
   --bsm-ease-pop: cubic-bezier(0.2, 1.4, 0.35, 1);
 
   /* --- distress -------------------------------------------- */
   --bsm-rough-scale: 3; /* feDisplacementMap scale; set 0 to disable */
+
+  /* --- backdrop -------------------------------------------- */
+  /* Torn silhouette of the crimson wash. Shared as a token so anything layered
+     on the backdrop — the pigment field especially — can be masked to exactly
+     the same shape, and the whole mass reads as one piece of paint. */
+  --bsm-wash-clip: polygon(
+    0% 0%, 74% 0%, 68% 12%, 72% 24%, 62% 38%,
+    66% 52%, 55% 64%, 58% 78%, 48% 90%, 50% 100%, 0% 100%
+  );
 
   /* --- leveled variant (alternate nav style) ---------------- */
   --bsm-leveled-font: clamp(1.1rem, 2.6vw, 2rem); /* unselected label */

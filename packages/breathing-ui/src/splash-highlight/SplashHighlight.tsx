@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { CSSProperties, JSX } from "react";
 import { BLOBS } from "./blobs";
 import "./splash-highlight.css";
 
@@ -14,10 +14,17 @@ export interface SplashHighlightProps {
   className?: string;
 }
 
+/** Period of the idle breathe, seconds — kept in sync with splash-highlight.css. */
+const BREATHE_DUR = 4.2;
+
 /**
  * An organic paint-splash blob rendered behind a menu label.
  * Absolutely positioned to overflow its parent (~150% × 200%).
  * Include <RoughFilterDefs /> once per page for the roughened edges.
+ *
+ * While active it breathes — a slow scale pulse and lean, matching the canvas
+ * `PaintSplash` used by the leveled menu variant, so wet paint reads as wet in
+ * both styles. `--bsm-breathe-amp: 0` (which reduced motion sets) flattens it.
  */
 export function SplashHighlight({
   color,
@@ -28,6 +35,8 @@ export function SplashHighlight({
 }: SplashHighlightProps): JSX.Element {
   const variant = BLOBS[Math.abs(seed) % BLOBS.length]!;
   const rot = ((Math.abs(seed * 2654435761) % 9) - 4) * 1.5; // -6..6 deg, deterministic
+  // negative delay = start mid-cycle, so neighbouring blobs are never in step
+  const phase = -((Math.abs(seed) % 100) / 100) * BREATHE_DUR;
 
   return (
     <svg
@@ -41,7 +50,12 @@ export function SplashHighlight({
       viewBox="0 0 100 60"
       preserveAspectRatio="none"
       aria-hidden="true"
-      style={{ rotate: `${rot}deg` }}
+      style={
+        {
+          "--bsm-splash-rot": `${rot}deg`,
+          "--bsm-splash-phase": `${phase.toFixed(2)}s`,
+        } as CSSProperties
+      }
     >
       <g fill={color} filter={rough ? "url(#bsm-rough)" : undefined}>
         <path d={variant.body} />

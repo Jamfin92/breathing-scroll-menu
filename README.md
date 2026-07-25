@@ -11,8 +11,9 @@ React component library plus a demo portfolio site for an AI engineer.
   (PROJECTS · RESEARCH · STACK · INTERESTS · ABOUT ME · CONTACT) where each
   header is a huge breathing serif word with a paint-splash selection
   highlight, hash-routed to simple content sections. Behind it all sits a live
-  canvas pigment simulation that swirls as you scroll and takes on the
-  selected item's colour.
+  canvas pigment simulation, masked to the same torn silhouette as the crimson
+  backdrop so it reads as that mass of paint being alive: it swirls as you
+  scroll, and its colour tracks the selected item down the page.
 
 ## Run it
 

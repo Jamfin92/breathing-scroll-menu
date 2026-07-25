@@ -5,6 +5,7 @@ import {
   createField,
   pushWheel,
   renderField,
+  setFocus,
   stampPulse,
   stepField,
   type FieldState,
@@ -19,6 +20,20 @@ export interface PigmentFieldProps {
   base?: string;
   /** Change this value to inject a dye burst — pass the selected item's id. */
   pulse?: string | number;
+  /**
+   * Height of the accent band, 0 (top) to 1 (bottom). Point it at whatever is
+   * currently in focus — the selected menu item, a section heading — so the
+   * accent colour sits behind that content instead of floating on its own.
+   * The band glides between values. Defaults to the middle.
+   */
+  focus?: number;
+  /**
+   * Clip to `--bsm-wash-clip`, the torn silhouette `GrungeBackdrop` uses for
+   * its crimson wash. Use this when the field sits in that backdrop's slot:
+   * the two share one hard edge and read as a single mass of paint, and no
+   * pigment can stray into the dark half of the frame.
+   */
+  maskToWash?: boolean;
   /** Seed for the noise lattice, so the churn is reproducible. */
   seed?: number;
   /**
@@ -38,8 +53,8 @@ const STEP = 1 / 60;
 const MAX_STEPS = 4;
 /** Steps run before the first paint so the field opens already alive. */
 const WARMUP_STEPS = 260;
-/** Where the accent burst lands, in normalised coords — the hero-glow position. */
-const PULSE_AT = { x: 0.74, y: 0.62, radius: 0.3 };
+/** Seconds for the painted colours to reach a new `accent`/`base`. */
+const COLOR_EASE = 0.3;
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
@@ -75,6 +90,8 @@ export function PigmentField({
   accent,
   base = "var(--bsm-blood)",
   pulse,
+  focus = 0.5,
+  maskToWash = false,
   seed = 0x9e1b24,
   config,
   className,
@@ -86,10 +103,16 @@ export function PigmentField({
   const configRef = useRef<Partial<PigmentFieldConfig> | undefined>(config);
   const accentRef = useRef(accent);
   const baseRef = useRef(base);
+  const focusRef = useRef(focus);
+  // What the field paints with right now, and what it is heading toward. The
+  // standing accent band covers a lot of cells, so swapping the colour outright
+  // flips all of them in one frame; easing lets the new colour bleed in.
   const colorsRef = useRef<{ base: Rgb; accent: Rgb } | null>(null);
+  const targetColorsRef = useRef<{ base: Rgb; accent: Rgb } | null>(null);
   const pendingPulseRef = useRef(false);
 
   configRef.current = config;
+  focusRef.current = focus;
 
   const [reduceMotion, setReduceMotion] = useState(prefersReducedMotion);
 
@@ -104,16 +127,24 @@ export function PigmentField({
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Re-resolve colours whenever they change; the loop reads colorsRef.
+  // Re-resolve colours whenever they change; the loop eases colorsRef toward
+  // whatever this leaves in targetColorsRef.
   useEffect(() => {
     accentRef.current = accent;
     baseRef.current = base;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    colorsRef.current = {
+    targetColorsRef.current = {
       base: resolveRgb(canvas, base, { r: 158, g: 27, b: 36 }),
       accent: resolveRgb(canvas, accent, { r: 212, g: 20, b: 140 }),
     };
+    // nothing on screen yet — start there rather than easing up from black
+    if (!colorsRef.current) {
+      colorsRef.current = {
+        base: { ...targetColorsRef.current.base },
+        accent: { ...targetColorsRef.current.accent },
+      };
+    }
   }, [accent, base]);
 
   // Queue an accent burst on selection change. Skips the initial mount — the
@@ -130,6 +161,12 @@ export function PigmentField({
   const cols = config?.cols ?? DEFAULT_PIGMENT_FIELD.cols;
   const rows = config?.rows ?? DEFAULT_PIGMENT_FIELD.rows;
 
+  // Under reduced motion the loop never runs, so colour and focus changes would
+  // leave a stale frame on screen forever. Fold them into the effect key in
+  // that mode only — rebuilding a static field costs one warm-up per selection,
+  // and it stays empty in the animated path where the refs are read live.
+  const staticKey = reduceMotion ? `${base}|${accent}|${focus}` : "";
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -143,10 +180,12 @@ export function PigmentField({
       rows,
     });
 
-    colorsRef.current = {
+    const resolved = {
       base: resolveRgb(canvas, baseRef.current, { r: 158, g: 27, b: 36 }),
       accent: resolveRgb(canvas, accentRef.current, { r: 212, g: 20, b: 140 }),
     };
+    targetColorsRef.current = resolved;
+    colorsRef.current = { base: { ...resolved.base }, accent: { ...resolved.accent } };
 
     const field: FieldState = createField(cols, rows, hashText(String(seed)));
 
@@ -189,9 +228,12 @@ export function PigmentField({
     observer.observe(canvas);
 
     // Warm up so the field is already churning on first paint rather than
-    // fading in from an empty grid.
+    // fading in from an empty grid. The band starts where it belongs instead of
+    // gliding in from the middle.
     const warmCfg = readConfig();
-    stampPulse(field, warmCfg, PULSE_AT.x, PULSE_AT.y, PULSE_AT.radius);
+    setFocus(field, focusRef.current);
+    field.focus = field.focusTarget;
+    stampPulse(field, warmCfg);
     for (let i = 0; i < WARMUP_STEPS; i++) stepField(field, warmCfg, STEP);
     paint();
 
@@ -207,9 +249,24 @@ export function PigmentField({
     let last = performance.now();
     let acc = 0;
 
+    function easeColors(dt: number) {
+      const cur = colorsRef.current;
+      const tgt = targetColorsRef.current;
+      if (!cur || !tgt) return;
+      const k = Math.min(1, dt / COLOR_EASE);
+      cur.base.r += (tgt.base.r - cur.base.r) * k;
+      cur.base.g += (tgt.base.g - cur.base.g) * k;
+      cur.base.b += (tgt.base.b - cur.base.b) * k;
+      cur.accent.r += (tgt.accent.r - cur.accent.r) * k;
+      cur.accent.g += (tgt.accent.g - cur.accent.g) * k;
+      cur.accent.b += (tgt.accent.b - cur.accent.b) * k;
+    }
+
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const cfg = readConfig();
+      setFocus(field, focusRef.current);
+      easeColors((now - last) / 1000);
       acc += (now - last) / 1000;
       last = now;
       // Clamp before stepping so a long background pause can't spiral into a
@@ -220,7 +277,7 @@ export function PigmentField({
       while (acc >= STEP) {
         if (pendingPulseRef.current) {
           pendingPulseRef.current = false;
-          stampPulse(field, cfg, PULSE_AT.x, PULSE_AT.y, PULSE_AT.radius);
+          stampPulse(field, cfg);
         }
         stepField(field, cfg, STEP);
         acc -= STEP;
@@ -249,13 +306,19 @@ export function PigmentField({
       window.removeEventListener("wheel", onWheel);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [reduceMotion, cols, rows, seed]);
+  }, [reduceMotion, cols, rows, seed, staticKey]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className={["bsm-pigment-field", className ?? ""].filter(Boolean).join(" ")}
+      className={[
+        "bsm-pigment-field",
+        maskToWash ? "bsm-pigment-field--wash" : "",
+        className ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     />
   );
 }
