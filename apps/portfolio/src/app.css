@@ -87,10 +87,21 @@ body {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 1120px) {
+  .pf-compass {
+    left: 42%;
+    transform: scale(0.82);
+    transform-origin: center bottom;
+  }
+}
+
+@media (max-width: 860px) {
   .pf-compass {
     display: none;
   }
+}
+
+@media (max-width: 640px) {
   .bsm-hud {
     min-width: 0;
   }

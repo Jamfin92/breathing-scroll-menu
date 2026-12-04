@@ -47,11 +47,12 @@
   font-family: var(--bsm-font-display);
   font-weight: 700;
   font-variant: small-caps;
-  font-size: 0.085em;
-  /* own-em offsets (0.085 counter-em each): starts ~45% down, letters
-     overlapping the numeral's red lobe like the reference */
-  top: 8em;
-  right: 1.6em;
+  /* Bottom-right anchored flush with the HUD panel's right edge, keeping
+     consistent vertical spacing above the HUD's top border line regardless
+     of viewport height or font metrics. */
+  font-size: clamp(0.85rem, min(0.068em, 4.2vh), 2.5rem);
+  bottom: calc(clamp(1rem, 4vh, 2.5rem) + 8.1rem);
+  right: clamp(1rem, 4vw, 3.5rem);
   letter-spacing: 0.08em;
   line-height: 1;
   writing-mode: vertical-rl;
