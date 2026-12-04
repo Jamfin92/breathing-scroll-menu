@@ -9,29 +9,44 @@
 
 .bsm-letter {
   display: inline-block;
-  transform: rotate(var(--lr)) translateY(var(--ldy)) scale(var(--ls));
+  /* Static per-letter distress lives on individual transform properties so the
+     breathing keyframe animates a pure, var()-free transform on top of it. */
+  rotate: var(--lr);
+  translate: 0 var(--ldy);
+  scale: var(--ls);
   animation: bsm-breathe var(--ldur, var(--bsm-breathe-dur)) ease-in-out infinite alternate;
   /* negative delay = every letter starts mid-cycle, staggered */
   animation-delay: calc(var(--i) * -370ms);
-  will-change: transform;
+}
+
+.bsm-breathing-text--subtle .bsm-letter {
+  animation-name: bsm-breathe-subtle;
+}
+
+.bsm-breathing-text--none .bsm-letter {
+  animation: none;
 }
 
 .bsm-letter--space {
   min-width: 0.22em;
+  animation: none;
 }
 
 @keyframes bsm-breathe {
   from {
-    transform: rotate(var(--lr)) translateY(var(--ldy)) scale(var(--ls));
+    transform: rotate(0deg) translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: rotate(
-        calc(var(--lr) + 1.6deg * var(--bsm-text-intensity, 0.6) * var(--bsm-breathe-amp, 1))
-      )
-      translateY(
-        calc(var(--ldy) - 0.045em * var(--bsm-text-intensity, 0.6) * var(--bsm-breathe-amp, 1))
-      )
-      scale(calc(var(--ls) * (1 + 0.03 * var(--bsm-text-intensity, 0.6) * var(--bsm-breathe-amp, 1))));
+    transform: rotate(0.96deg) translate3d(0, -2.7%, 0) scale(1.018);
+  }
+}
+
+@keyframes bsm-breathe-subtle {
+  from {
+    transform: rotate(0deg) translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: rotate(0.56deg) translate3d(0, -1.6%, 0) scale(1.011);
   }
 }
 

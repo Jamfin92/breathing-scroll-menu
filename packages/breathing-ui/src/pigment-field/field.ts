@@ -12,6 +12,7 @@ import type { PigmentFieldConfig } from "./config";
 
 /** Value-noise lattice edge, in cells. Power of two so sampling wraps cheaply. */
 const LATTICE = 64;
+const LATTICE_MASK = LATTICE - 1;
 
 /** Turns `config.curl` into cells/s² of acceleration. Tuned by eye. */
 const CURL_GAIN = 34;
@@ -45,6 +46,11 @@ export interface FieldState {
   psi: Float32Array;
   /** Noise lattice. */
   lattice: Float32Array;
+  /** Scratch trig tables for wheel swirl (hoisted out of the cell loop). */
+  wheelSinX: Float32Array;
+  wheelCosY: Float32Array;
+  /** Precomputed radial vignette distance squared (0..1) per cell. */
+  vigD2: Float32Array;
   /** Elapsed simulation time, seconds. */
   time: number;
   /** Current wheel impulse strength, signed, decaying toward 0. */
@@ -63,6 +69,20 @@ export function createField(cols: number, rows: number, seed: number): FieldStat
   const lattice = new Float32Array(LATTICE * LATTICE);
   for (let i = 0; i < lattice.length; i++) lattice[i] = rand() * 2 - 1;
 
+  const vigD2 = new Float32Array(n);
+  const invCols = cols > 1 ? 1 / (cols - 1) : 0;
+  const invRows = rows > 1 ? 1 / (rows - 1) : 0;
+  for (let y = 0; y < rows; y++) {
+    const dy = (y * invRows - 0.5) * 2;
+    const dy2 = dy * dy;
+    const row = y * cols;
+    for (let x = 0; x < cols; x++) {
+      const dx = (x * invCols - 0.5) * 2;
+      const d = Math.min(1, Math.sqrt(dx * dx + dy2) / 1.35);
+      vigD2[row + x] = d * d;
+    }
+  }
+
   return {
     cols,
     rows,
@@ -74,6 +94,9 @@ export function createField(cols: number, rows: number, seed: number): FieldStat
     tmpB: new Float32Array(n),
     psi: new Float32Array(n),
     lattice,
+    wheelSinX: new Float32Array(cols),
+    wheelCosY: new Float32Array(rows),
+    vigD2,
     time: 0,
     wheel: 0,
     wheelPhase: 0,
@@ -92,15 +115,17 @@ function noise2(lattice: Float32Array, x: number, y: number): number {
   const u = fx * fx * (3 - 2 * fx);
   const v = fy * fy * (3 - 2 * fy);
 
-  const x0 = ((xi % LATTICE) + LATTICE) % LATTICE;
-  const y0 = ((yi % LATTICE) + LATTICE) % LATTICE;
-  const x1 = (x0 + 1) % LATTICE;
-  const y1 = (y0 + 1) % LATTICE;
+  const x0 = xi & LATTICE_MASK;
+  const y0 = yi & LATTICE_MASK;
+  const x1 = (x0 + 1) & LATTICE_MASK;
+  const y1 = (y0 + 1) & LATTICE_MASK;
 
-  const n00 = lattice[y0 * LATTICE + x0]!;
-  const n10 = lattice[y0 * LATTICE + x1]!;
-  const n01 = lattice[y1 * LATTICE + x0]!;
-  const n11 = lattice[y1 * LATTICE + x1]!;
+  const row0 = y0 * LATTICE;
+  const row1 = y1 * LATTICE;
+  const n00 = lattice[row0 + x0]!;
+  const n10 = lattice[row0 + x1]!;
+  const n01 = lattice[row1 + x0]!;
+  const n11 = lattice[row1 + x1]!;
 
   const a = n00 + (n10 - n00) * u;
   const b = n01 + (n11 - n01) * u;
@@ -178,10 +203,45 @@ export function stampPulse(f: FieldState, cfg: PigmentFieldConfig): void {
   }
 }
 
-/** Semi-Lagrangian backtrace of `src` along the velocity field into `dst`. */
-function advect(
-  src: Float32Array,
-  dst: Float32Array,
+/**
+ * Seed the field close to steady-state wash density perturbed by the initial
+ * curl potential so a short warmup (~24 steps) matches a long cold start
+ * without blocking first paint.
+ */
+export function seedEquilibrium(f: FieldState, cfg: PigmentFieldConfig): void {
+  const { cols, rows } = f;
+  const cy = f.focus * rows;
+  const bandR = Math.max(2, cfg.focusBand * rows);
+  const eqGain = Math.min(220, 1 / Math.max(1e-3, 1 - cfg.fade)) * 0.72;
+  const noiseScale = 6 / cols;
+
+  for (let y = 0; y < rows; y++) {
+    const v = rows > 1 ? y / (rows - 1) : 0;
+    const shoulder = edgeFade(v, 0.08);
+    const reach = washReach(cfg, v) * cols;
+    const dy = Math.abs(y - cy) / bandR;
+    const band = dy >= 1 ? 0 : (1 - dy) * (1 - dy);
+    const ny = y * noiseScale;
+
+    for (let x = 0; x < cols && x < reach; x++) {
+      const across = 1 - x / reach;
+      const w = across * across * shoulder;
+      const marble = 0.78 + 0.22 * potential(f, x * noiseScale, ny);
+      const i = y * cols + x;
+      f.dyeBase[i] = Math.min(1.15, Math.max(0, w * cfg.refill * eqGain * marble));
+      if (band > 0) {
+        f.dyeAccent[i] = Math.min(1.15, Math.max(0, w * band * cfg.accentRefill * eqGain * marble));
+      }
+    }
+  }
+}
+
+/** Semi-Lagrangian backtrace of two fields sharing one velocity lookup. */
+function advectPair(
+  srcA: Float32Array,
+  srcB: Float32Array,
+  dstA: Float32Array,
+  dstB: Float32Array,
   vx: Float32Array,
   vy: Float32Array,
   cols: number,
@@ -191,8 +251,9 @@ function advect(
   const maxX = cols - 1.001;
   const maxY = rows - 1.001;
   for (let y = 0; y < rows; y++) {
+    const row = y * cols;
     for (let x = 0; x < cols; x++) {
-      const i = y * cols + x;
+      const i = row + x;
       let sx = x - vx[i]! * dt;
       let sy = y - vy[i]! * dt;
       sx = sx < 0 ? 0 : sx > maxX ? maxX : sx;
@@ -207,16 +268,25 @@ function advect(
       const i01 = i00 + cols;
       const i11 = i01 + 1;
 
-      const a = src[i00]! + (src[i10]! - src[i00]!) * fx;
-      const b = src[i01]! + (src[i11]! - src[i01]!) * fx;
-      dst[i] = a + (b - a) * fy;
+      const a0 = srcA[i00]!;
+      const a1 = srcA[i01]!;
+      const aTop = a0 + (srcA[i10]! - a0) * fx;
+      const aBot = a1 + (srcA[i11]! - a1) * fx;
+      dstA[i] = aTop + (aBot - aTop) * fy;
+
+      const b0 = srcB[i00]!;
+      const b1 = srcB[i01]!;
+      const bTop = b0 + (srcB[i10]! - b0) * fx;
+      const bBot = b1 + (srcB[i11]! - b1) * fx;
+      dstB[i] = bTop + (bBot - bTop) * fy;
     }
   }
 }
 
 /** Advance the simulation by one fixed timestep of `dt` seconds. */
 export function stepField(f: FieldState, cfg: PigmentFieldConfig, dt: number): void {
-  const { cols, rows, vx, vy } = f;
+  const { cols, rows } = f;
+  let { vx, vy } = f;
   f.time += dt;
   f.focus += (f.focusTarget - f.focus) * Math.min(1, dt / FOCUS_EASE);
 
@@ -231,56 +301,82 @@ export function stepField(f: FieldState, cfg: PigmentFieldConfig, dt: number): v
   const psi = f.psi;
   for (let y = 0; y < rows; y++) {
     const ny = y * noiseScale;
+    const row = y * cols;
     for (let x = 0; x < cols; x++) {
-      psi[y * cols + x] = potential(f, x * noiseScale, ny);
+      psi[row + x] = potential(f, x * noiseScale, ny);
+    }
+  }
+
+  const hasWheel = wheelAccel !== 0;
+  const wheelSinX = f.wheelSinX;
+  const wheelCosY = f.wheelCosY;
+  if (hasWheel) {
+    const phase = f.wheelPhase;
+    const xStep = (Math.PI * 2) / cols;
+    const yStep = (Math.PI * 3) / rows;
+    for (let x = 0; x < cols; x++) {
+      wheelSinX[x] = wheelAccel * (0.65 + 0.35 * Math.sin(x * xStep + phase));
+    }
+    for (let y = 0; y < rows; y++) {
+      wheelCosY[y] = wheelAccel * 0.4 * Math.cos(y * yStep + phase);
     }
   }
 
   for (let y = 0; y < rows; y++) {
-    const yUp = y > 0 ? y - 1 : 0;
-    const yDn = y < rows - 1 ? y + 1 : rows - 1;
+    const yUpRow = (y > 0 ? y - 1 : 0) * cols;
+    const yDnRow = (y < rows - 1 ? y + 1 : rows - 1) * cols;
+    const row = y * cols;
+    const wx = hasWheel ? wheelCosY[y]! : 0;
     for (let x = 0; x < cols; x++) {
-      const i = y * cols + x;
+      const i = row + x;
       const xL = x > 0 ? x - 1 : 0;
       const xR = x < cols - 1 ? x + 1 : cols - 1;
 
       // curl of the potential: (∂ψ/∂y, −∂ψ/∂x), central differences
-      const dpdy = psi[yDn * cols + x]! - psi[yUp * cols + x]!;
-      const dpdx = psi[y * cols + xR]! - psi[y * cols + xL]!;
-      vx[i] = vx[i]! + dpdy * curlAccel;
-      vy[i] = vy[i]! - dpdx * curlAccel;
+      const dpdy = psi[yDnRow + x]! - psi[yUpRow + x]!;
+      const dpdx = psi[row + xR]! - psi[row + xL]!;
+      let nvx = vx[i]! + dpdy * curlAccel;
+      let nvy = vy[i]! - dpdx * curlAccel;
 
-      if (wheelAccel !== 0) {
-        // Vary the push across x and add a lateral term, so a scroll notch
-        // reads as a curl through the pigment rather than a slab translation.
-        const u = x / cols;
-        const v = y / rows;
-        vy[i] = vy[i]! + wheelAccel * (0.65 + 0.35 * Math.sin(u * Math.PI * 2 + f.wheelPhase));
-        vx[i] = vx[i]! + wheelAccel * 0.4 * Math.cos(v * Math.PI * 3 + f.wheelPhase);
+      if (hasWheel) {
+        nvy += wheelSinX[x]!;
+        nvx += wx;
       }
+      vx[i] = nvx;
+      vy[i] = nvy;
     }
   }
 
   // --- advection ---------------------------------------------------------
   // Velocity self-advects first; dye then rides the updated velocity.
-  advect(vx, f.tmpA, vx, vy, cols, rows, dt);
-  advect(vy, f.tmpB, vx, vy, cols, rows, dt);
-  vx.set(f.tmpA);
-  vy.set(f.tmpB);
+  advectPair(vx, vy, f.tmpA, f.tmpB, vx, vy, cols, rows, dt);
+  const oldVx = vx;
+  const oldVy = vy;
+  vx = f.tmpA;
+  vy = f.tmpB;
+  f.vx = vx;
+  f.vy = vy;
+  f.tmpA = oldVx;
+  f.tmpB = oldVy;
 
-  advect(f.dyeBase, f.tmpA, vx, vy, cols, rows, dt);
-  advect(f.dyeAccent, f.tmpB, vx, vy, cols, rows, dt);
-  f.dyeBase.set(f.tmpA);
-  f.dyeAccent.set(f.tmpB);
+  const oldBase = f.dyeBase;
+  const oldAccent = f.dyeAccent;
+  advectPair(oldBase, oldAccent, f.tmpA, f.tmpB, vx, vy, cols, rows, dt);
+  f.dyeBase = f.tmpA;
+  f.dyeAccent = f.tmpB;
+  f.tmpA = oldBase;
+  f.tmpB = oldAccent;
 
   // --- relax + refill ----------------------------------------------------
   const damp = cfg.viscosity;
   const fade = cfg.fade;
+  const dyeBase = f.dyeBase;
+  const dyeAccent = f.dyeAccent;
   for (let i = 0; i < vx.length; i++) {
     vx[i] = vx[i]! * damp;
     vy[i] = vy[i]! * damp;
-    f.dyeBase[i] = f.dyeBase[i]! * fade;
-    f.dyeAccent[i] = f.dyeAccent[i]! * fade;
+    dyeBase[i] = dyeBase[i]! * fade;
+    dyeAccent[i] = dyeAccent[i]! * fade;
   }
 
   feed(f, cfg);
@@ -387,36 +483,35 @@ export function renderField(
     dyeAccent = f.tmpB;
   }
 
-  for (let y = 0; y < rows; y++) {
-    const v = y / (rows - 1);
-    for (let x = 0; x < cols; x++) {
-      const i = y * cols + x;
-      const p = i * 4;
-      const b = dyeBase[i]!;
-      const a = dyeAccent[i]!;
-      const total = b + a;
+  const vigD2 = f.vigD2;
+  const n = cols * rows;
+  const dr = accent.r - base.r;
+  const dg = accent.g - base.g;
+  const db = accent.b - base.b;
+  const intensity = cfg.intensity;
 
-      if (total <= 0.004) {
-        data[p + 3] = 0;
-        continue;
-      }
+  for (let i = 0; i < n; i++) {
+    const p = i << 2;
+    const b = dyeBase[i]!;
+    const a = dyeAccent[i]!;
+    const total = b + a;
 
-      const w = a / total;
-      let alpha = Math.min(1, total);
-      alpha = alpha * alpha * (3 - 2 * alpha) * cfg.intensity;
-
-      if (vig > 0) {
-        const u = x / (cols - 1);
-        const dx = (u - 0.5) * 2;
-        const dy = (v - 0.5) * 2;
-        const d = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 1.35);
-        alpha *= 1 - vig * d * d;
-      }
-
-      data[p] = base.r + (accent.r - base.r) * w;
-      data[p + 1] = base.g + (accent.g - base.g) * w;
-      data[p + 2] = base.b + (accent.b - base.b) * w;
-      data[p + 3] = alpha * 255;
+    if (total <= 0.004) {
+      data[p + 3] = 0;
+      continue;
     }
+
+    const w = a / total;
+    let alpha = total < 1 ? total : 1;
+    alpha = alpha * alpha * (3 - 2 * alpha) * intensity;
+
+    if (vig > 0) {
+      alpha *= 1 - vig * vigD2[i]!;
+    }
+
+    data[p] = base.r + dr * w;
+    data[p + 1] = base.g + dg * w;
+    data[p + 2] = base.b + db * w;
+    data[p + 3] = alpha * 255;
   }
 }

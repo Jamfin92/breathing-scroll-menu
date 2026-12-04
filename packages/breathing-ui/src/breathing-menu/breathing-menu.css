@@ -20,33 +20,18 @@
   /* natural DOM order stacking: lower items paint over the ones above,
      exactly like the reference cascade */
   position: relative;
-  /* words overlap vertically like the reference cascade */
+  /* words overlap vertically like the reference cascade; selection breathing
+     room is applied via --push-y on transform so scrolling causes zero layout */
   margin-top: -0.16em;
   font-size: clamp(2rem, min(12vh, 9.5vw), 9rem);
-  transform: translateX(var(--shift)) rotate(var(--tilt)) scale(var(--emph));
+  transform: translate3d(var(--shift), var(--push-y, 0em), 0) rotate(var(--tilt)) scale(var(--emph));
   transform-origin: 0% 60%;
-  transition:
-    transform var(--bsm-sel-dur) var(--bsm-ease-pop),
-    margin-top var(--bsm-sel-dur) var(--bsm-ease-pop);
+  transition: transform var(--bsm-sel-dur) var(--bsm-ease-pop);
   pointer-events: none; /* rotated boxes overlap — only the label is hot */
   color: var(--bsm-paper);
 }
 
 .bsm-menu__item:first-child {
-  margin-top: 0;
-}
-
-/* the selection opens local breathing room: the word after the selected
-   one drops down so the splash + tagline stay readable */
-.bsm-menu__item.is-selected + .bsm-menu__item {
-  margin-top: 0.22em;
-}
-
-.bsm-menu__item.is-selected {
-  margin-top: -0.04em;
-}
-
-.bsm-menu__item.is-selected:first-child {
   margin-top: 0;
 }
 
@@ -92,25 +77,27 @@
 
 .bsm-menu--leveled .bsm-menu__list {
   gap: 0.35rem;
+  /* Reserve the selected item's extra vertical span once so rows below slide
+     with pure translateY instead of reflowing font-size on every scroll notch. */
+  padding-bottom: calc((var(--bsm-leveled-font-sel) - var(--bsm-leveled-font)) * 0.9);
 }
 
 .bsm-menu--leveled .bsm-menu__item,
 .bsm-menu--leveled .bsm-menu__item:first-child,
 .bsm-menu--leveled .bsm-menu__item.is-selected,
-.bsm-menu--leveled .bsm-menu__item.is-selected:first-child,
-.bsm-menu--leveled .bsm-menu__item.is-selected + .bsm-menu__item {
+.bsm-menu--leveled .bsm-menu__item.is-selected:first-child {
   margin-top: 0;
-  transform: none;
-  transform-origin: left center;
-  font-size: var(--bsm-leveled-font);
+  height: calc(var(--bsm-leveled-font) * 0.9);
+  font-size: var(--bsm-leveled-font-sel);
+  transform: translate3d(0, 0, 0);
+  transform-origin: left top;
   transition:
-    font-size var(--bsm-leveled-dur) var(--bsm-ease-swoop),
+    transform var(--bsm-leveled-dur) var(--bsm-ease-swoop),
     color 0.3s ease;
 }
 
-.bsm-menu--leveled .bsm-menu__item.is-selected,
-.bsm-menu--leveled .bsm-menu__item.is-selected:first-child {
-  font-size: var(--bsm-leveled-font-sel);
+.bsm-menu--leveled .bsm-menu__item.is-after-selected {
+  transform: translate3d(0, calc((var(--bsm-leveled-font-sel) - var(--bsm-leveled-font)) * 0.9), 0);
 }
 
 .bsm-menu--leveled .bsm-menu__label {
@@ -118,6 +105,13 @@
   align-items: baseline; /* label + tagline share a baseline */
   gap: 0.6em;
   line-height: 0.9;
+  transform: scale(0.4);
+  transform-origin: left top;
+  transition: transform var(--bsm-leveled-dur) var(--bsm-ease-swoop);
+}
+
+.bsm-menu--leveled .bsm-menu__item.is-selected .bsm-menu__label {
+  transform: scale(1);
 }
 
 .bsm-menu--leveled .bsm-menu__text {

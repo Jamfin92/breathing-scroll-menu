@@ -59,13 +59,112 @@ export function PaintSplash({
       ...(reduceMotion ? { breatheAmp: 0, driftAmp: 0 } : null),
     };
 
+    let width = 0;
+    let height = 0;
+    let gradient: CanvasGradient | null = null;
+
+    function seededRandom(s: number) {
+      const x = Math.sin(s * 9301 + 49297) * 49297;
+      return x - Math.floor(x);
+    }
+
+    // Resolve the color through the canvas element once per mount/color change.
+    const prevColor = canvas.style.color;
+    canvas.style.color = color;
+    const computed = getComputedStyle(canvas).color;
+    canvas.style.color = prevColor;
+    const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
+    const rgb = match
+      ? { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) }
+      : { r: 180, g: 30, b: 30 };
+
+    // Precompute deterministic jitter, droplets, and spray geometry once per
+    // seed/config instead of recalculating trig and allocating rgba() strings
+    // on every animation frame.
+    const numPoints = c.pointResolution;
+    const topMeta = Array.from({ length: numPoints + 1 }, (_, i) => {
+      const t = i / numPoints;
+      return {
+        t,
+        sinT: Math.sin(t * Math.PI),
+        jitterFactor: seededRandom(seed * 100 + i * 7) * GEO.topJitter,
+        cpXFactor: (0.95 / numPoints) * (0.3 + seededRandom(seed + i * 13) * 0.4),
+        cpYFactor: seededRandom(seed + i * 19) * 0.08,
+      };
+    });
+    const trailXFactor = 0.65 + seededRandom(seed * 37) * 0.1;
+    const botMeta = Array.from({ length: numPoints + 1 }, (_, i) => {
+      const t = i / numPoints;
+      return {
+        t,
+        sinT: Math.sin(t * Math.PI),
+        jitterFactor: seededRandom(seed * 200 + i * 11) * GEO.bottomJitter,
+        cpXFactor: (0.95 / numPoints) * (0.3 + seededRandom(seed + i * 17) * 0.3),
+        cpYFactor: seededRandom(seed + i * 23) * 0.06,
+      };
+    });
+
+    const dropletsCount = Math.round(c.droplets * c.intensity);
+    const dropletMeta = Array.from({ length: dropletsCount }, (_, i) => {
+      const angle = seededRandom(seed + i * 17) * Math.PI * 2;
+      return {
+        cosA: Math.cos(angle),
+        sinA: Math.sin(angle),
+        halfA: angle * 0.5,
+        distFactor: seededRandom(seed + i * 23) * 0.45 + 0.15,
+        size: seededRandom(seed + i * 31) * 6 + 1.5,
+        aspect: 0.6 + seededRandom(seed + i * 41) * 0.4,
+        phase: i * 0.5,
+        fill: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${Math.min(1, (0.5 + seededRandom(seed + i * 43) * 0.5) * c.intensity)})`,
+      };
+    });
+
+    const sprayCount = Math.round(c.sprayClusters * c.intensity);
+    const sprayMeta: Array<{
+      cosA: number;
+      sinA: number;
+      distFactor: number;
+      ox: number;
+      oy: number;
+      dotSize: number;
+      fill: string;
+    }> = [];
+    for (let i = 0; i < sprayCount; i++) {
+      const baseAngle = seededRandom(seed + i * 53) * Math.PI * 2;
+      const cosA = Math.cos(baseAngle);
+      const sinA = Math.sin(baseAngle);
+      const distFactor = seededRandom(seed + i * 59) * 0.3 + 0.2;
+      for (let j = 0; j < 4; j++) {
+        sprayMeta.push({
+          cosA,
+          sinA,
+          distFactor,
+          ox: seededRandom(seed + i * 61 + j * 7) * 15,
+          oy: seededRandom(seed + i * 67 + j * 11) * 10,
+          dotSize: seededRandom(seed + i * 71 + j * 13) * 2 + 0.5,
+          fill: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.3 + seededRandom(seed + i * 73 + j) * 0.4})`,
+        });
+      }
+    }
+
+    const highlightStroke = `rgba(255, 255, 255, ${GEO.highlightOpacity})`;
+
     function resize() {
       if (!canvas || !ctx) return;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      gradient = ctx.createLinearGradient(-width * 0.3, 0, width * 0.5, 0);
+      gradient.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.95)`);
+      gradient.addColorStop(
+        0.5,
+        `rgba(${Math.min(255, rgb.r + 20)}, ${Math.min(255, rgb.g + 10)}, ${Math.min(255, rgb.b + 10)}, 0.9)`,
+      );
+      gradient.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
     }
 
     resize();
@@ -75,25 +174,10 @@ export function PaintSplash({
     });
     resizeObserverRef.current.observe(canvas);
 
-    function seededRandom(s: number) {
-      const x = Math.sin(s * 9301 + 49297) * 49297;
-      return x - Math.floor(x);
-    }
-
-    // Resolve the color through the canvas element so var(--bsm-splash-*)
-    // references (and any CSS color) work, not just hex strings.
-    canvas.style.color = color;
-    const computed = getComputedStyle(canvas).color;
-    const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
-    const rgb = match
-      ? { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) }
-      : { r: 180, g: 30, b: 30 };
-
     function drawSplash(time: number) {
-      if (!canvas || !ctx) return;
-      const rect = canvas.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
+      if (!ctx || width <= 0 || height <= 0) return;
+      const w = width;
+      const h = height;
       ctx.clearRect(0, 0, w, h);
       if (!active) return;
 
@@ -104,90 +188,61 @@ export function PaintSplash({
       ctx.translate(w * 0.3 + drift, h * 0.5);
       ctx.scale(breathe, breathe);
 
-      // Main splash body - aggressive, painterly shape
       ctx.beginPath();
-      const numPoints = c.pointResolution;
-
-      // Top edge - irregular, swept to the right
       for (let i = 0; i <= numPoints; i++) {
-        const t = i / numPoints;
-        const x = (t - 0.3) * w * 0.95;
-        const baseY = -Math.sin(t * Math.PI) * h * GEO.topAmp;
-        const jitter = seededRandom(seed * 100 + i * 7) * h * GEO.topJitter;
-        const wave = Math.sin(time * 0.0012 + t * 5 + seed) * h * 0.015;
-        const y = baseY - jitter - wave;
+        const m = topMeta[i]!;
+        const x = (m.t - 0.3) * w * 0.95;
+        const wave = Math.sin(time * 0.0012 + m.t * 5 + seed) * h * 0.015;
+        const y = -m.sinT * h * GEO.topAmp - m.jitterFactor * h - wave;
 
         if (i === 0) {
           ctx.moveTo(x, 0);
           ctx.lineTo(x, y);
         } else {
-          const cpx = x - ((w * 0.95) / numPoints) * (0.3 + seededRandom(seed + i * 13) * 0.4);
-          const cpy = y + seededRandom(seed + i * 19) * h * 0.08;
-          ctx.quadraticCurveTo(cpx, cpy, x, y);
+          ctx.quadraticCurveTo(x - w * m.cpXFactor, y + h * m.cpYFactor, x, y);
         }
       }
 
-      // Rightmost point with trailing edge
-      const trailX = w * 0.65 + seededRandom(seed * 37) * w * 0.1;
-      ctx.lineTo(trailX, h * 0.05);
+      ctx.lineTo(w * trailXFactor, h * 0.05);
 
-      // Bottom edge - less irregular
       for (let i = numPoints; i >= 0; i--) {
-        const t = i / numPoints;
-        const x = (t - 0.3) * w * 0.95;
-        const baseY = Math.sin(t * Math.PI) * h * GEO.bottomAmp;
-        const jitter = seededRandom(seed * 200 + i * 11) * h * GEO.bottomJitter;
-        const wave = Math.sin(time * 0.001 + t * 4 + seed * 2) * h * 0.01;
-        const y = baseY + jitter + wave;
-
-        const cpx = x + ((w * 0.95) / numPoints) * (0.3 + seededRandom(seed + i * 17) * 0.3);
-        const cpy = y - seededRandom(seed + i * 23) * h * 0.06;
-        ctx.quadraticCurveTo(cpx, cpy, x, y);
+        const m = botMeta[i]!;
+        const x = (m.t - 0.3) * w * 0.95;
+        const wave = Math.sin(time * 0.001 + m.t * 4 + seed * 2) * h * 0.01;
+        const y = m.sinT * h * GEO.bottomAmp + m.jitterFactor * h + wave;
+        ctx.quadraticCurveTo(x + w * m.cpXFactor, y - h * m.cpYFactor, x, y);
       }
 
       ctx.closePath();
-
-      // Gradient fill for more painterly look
-      const gradient = ctx.createLinearGradient(-w * 0.3, 0, w * 0.5, 0);
-      gradient.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.95)`);
-      gradient.addColorStop(0.5, `rgba(${Math.min(255, rgb.r + 20)}, ${Math.min(255, rgb.g + 10)}, ${Math.min(255, rgb.b + 10)}, 0.9)`);
-      gradient.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
-      ctx.fillStyle = gradient;
-      ctx.fill();
-
-      // Splatter droplets - more aggressive
-      const droplets = Math.round(c.droplets * c.intensity);
-      for (let i = 0; i < droplets; i++) {
-        const angle = seededRandom(seed + i * 17) * Math.PI * 2;
-        const dist = seededRandom(seed + i * 23) * w * 0.45 + w * 0.15;
-        const size = seededRandom(seed + i * 31) * 6 + 1.5;
-        const dx = Math.cos(angle) * dist;
-        const dy = Math.sin(angle) * dist * 0.35 - h * 0.05;
-        const pulse = Math.sin(time * 0.002 + i * 0.5) * 0.15 + 1;
-
-        ctx.beginPath();
-        ctx.ellipse(dx, dy, size * pulse, size * pulse * (0.6 + seededRandom(seed + i * 41) * 0.4), angle * 0.5, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${Math.min(1, (0.5 + seededRandom(seed + i * 43) * 0.5) * c.intensity)})`;
+      if (gradient) {
+        ctx.fillStyle = gradient;
         ctx.fill();
       }
 
-      // Thin ink splatters / spray
-      const sprayClusters = Math.round(c.sprayClusters * c.intensity);
-      for (let i = 0; i < sprayClusters; i++) {
-        const baseAngle = seededRandom(seed + i * 53) * Math.PI * 2;
-        const baseDist = seededRandom(seed + i * 59) * w * 0.3 + w * 0.2;
-        for (let j = 0; j < 4; j++) {
-          const dx = Math.cos(baseAngle) * baseDist + seededRandom(seed + i * 61 + j * 7) * 15;
-          const dy = Math.sin(baseAngle) * baseDist * 0.4 + seededRandom(seed + i * 67 + j * 11) * 10 - h * 0.05;
-          const dotSize = seededRandom(seed + i * 71 + j * 13) * 2 + 0.5;
-          ctx.beginPath();
-          ctx.arc(dx, dy, dotSize, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.3 + seededRandom(seed + i * 73 + j) * 0.4})`;
-          ctx.fill();
-        }
+      for (let i = 0; i < dropletMeta.length; i++) {
+        const d = dropletMeta[i]!;
+        const dist = d.distFactor * w;
+        const dx = d.cosA * dist;
+        const dy = d.sinA * dist * 0.35 - h * 0.05;
+        const pulse = Math.sin(time * 0.002 + d.phase) * 0.15 + 1;
+        const rx = d.size * pulse;
+        ctx.beginPath();
+        ctx.ellipse(dx, dy, rx, rx * d.aspect, d.halfA, 0, Math.PI * 2);
+        ctx.fillStyle = d.fill;
+        ctx.fill();
       }
 
-      // Edge highlights for depth
+      for (let i = 0; i < sprayMeta.length; i++) {
+        const s = sprayMeta[i]!;
+        const dist = s.distFactor * w;
+        const dx = s.cosA * dist + s.ox;
+        const dy = s.sinA * dist * 0.4 + s.oy - h * 0.05;
+        ctx.beginPath();
+        ctx.arc(dx, dy, s.dotSize, 0, Math.PI * 2);
+        ctx.fillStyle = s.fill;
+        ctx.fill();
+      }
+
       ctx.globalCompositeOperation = "lighter";
       ctx.beginPath();
       for (let i = 0; i <= 8; i++) {
@@ -197,7 +252,7 @@ export function PaintSplash({
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = `rgba(255, 255, 255, ${GEO.highlightOpacity})`;
+      ctx.strokeStyle = highlightStroke;
       ctx.lineWidth = GEO.highlightWidth;
       ctx.stroke();
       ctx.globalCompositeOperation = "source-over";
@@ -206,21 +261,33 @@ export function PaintSplash({
     }
 
     if (reduceMotion) {
-      // Static frame only: the breathe/drift amplitudes are zeroed, so
-      // there is nothing to animate.
       drawSplash(0);
-    } else {
-      const animate = () => {
-        timeRef.current += 16;
-        drawSplash(timeRef.current);
-        animFrameRef.current = requestAnimationFrame(animate);
+      return () => {
+        resizeObserverRef.current?.disconnect();
       };
-      animate();
     }
+
+    const animate = () => {
+      timeRef.current += 16;
+      drawSplash(timeRef.current);
+      animFrameRef.current = requestAnimationFrame(animate);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = 0;
+      } else if (animFrameRef.current === 0) {
+        animFrameRef.current = requestAnimationFrame(animate);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    animate();
 
     return () => {
       cancelAnimationFrame(animFrameRef.current);
       resizeObserverRef.current?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [color, active, seed, config]);
 

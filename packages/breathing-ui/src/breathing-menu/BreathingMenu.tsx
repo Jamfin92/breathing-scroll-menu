@@ -97,12 +97,24 @@ export function BreathingMenu({
           const dist = Math.abs(i - selectedIndex);
           const selected = i === selectedIndex;
           const { onClick: _hookClick, ...itemProps } = getItemProps(i);
+          // Express selection breathing room via translateY instead of
+          // transitioning margin-top / font-size so wheel scroll causes zero
+          // layout reflows in either variant.
+          const pushEm =
+            i < selectedIndex
+              ? 0
+              : i === selectedIndex
+                ? selectedIndex > 0
+                  ? 0.12
+                  : 0
+                : (selectedIndex > 0 ? 0.12 : 0) + 0.38;
           return (
             <li
               key={item.id}
               className={[
                 "bsm-menu__item",
                 selected ? "is-selected" : "",
+                leveled && i > selectedIndex ? "is-after-selected" : "",
                 selected && item.ink === "ink" ? "ink-dark" : "",
               ]
                 .filter(Boolean)
@@ -114,6 +126,7 @@ export function BreathingMenu({
                       "--tilt": `${item.tilt ?? TILTS[i % TILTS.length]}deg`,
                       "--shift": `${SHIFTS[i % SHIFTS.length]}em`,
                       "--emph": emphasisFor(dist),
+                      "--push-y": `${pushEm}em`,
                     } as CSSProperties)
               }
             >

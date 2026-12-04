@@ -32,11 +32,19 @@ export function BreathingText({
     [text, seed, jitter],
   );
 
+  const level =
+    intensity <= 0 ? "none" : intensity <= 0.45 ? "subtle" : "normal";
+
   return (
     <Tag
-      className={["bsm-breathing-text", className].filter(Boolean).join(" ")}
+      className={[
+        "bsm-breathing-text",
+        level !== "normal" ? `bsm-breathing-text--${level}` : "",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-label={text}
-      style={{ "--bsm-text-intensity": intensity } as CSSProperties}
     >
       {jitters.map((j, i) => {
         const ch = text[i]!;
@@ -55,7 +63,7 @@ export function BreathingText({
               } as CSSProperties
             }
           >
-            {ch === " " ? " " : ch}
+            {ch === " " ? "\u00a0" : ch}
           </span>
         );
       })}

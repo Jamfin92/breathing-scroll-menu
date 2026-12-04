@@ -23,25 +23,20 @@
 .bsm-splash.is-active {
   opacity: 1;
   transform: scale(1);
-  /* Animated on the <svg>, not the filtered <g> inside it: the roughened edge
-     runs feTurbulence + feDisplacementMap, and re-running that every frame
-     across a full-width blob is far more expensive than transforming its
-     cached result. */
   animation:
     bsm-splash-breathe var(--bsm-splash-dur) ease-in-out infinite,
     bsm-splash-lean calc(var(--bsm-splash-dur) * 1.5) ease-in-out infinite;
   animation-delay: var(--bsm-splash-phase, 0s), calc(var(--bsm-splash-phase, 0s) * 1.6);
 }
 
-/* Wet paint never sits perfectly still. Amplitudes scale with
-   --bsm-breathe-amp so one token calms every breathing element at once. */
+/* Static keyframe endpoints (no calc/var) keep animation updates cheap. */
 @keyframes bsm-splash-breathe {
   0%,
   100% {
     scale: 1 1;
   }
   50% {
-    scale: calc(1 + 0.035 * var(--bsm-breathe-amp)) calc(1 + 0.06 * var(--bsm-breathe-amp));
+    scale: 1.035 1.06;
   }
 }
 
@@ -51,7 +46,7 @@
     rotate: var(--bsm-splash-rot, 0deg);
   }
   50% {
-    rotate: calc(var(--bsm-splash-rot, 0deg) + 1.2deg * var(--bsm-breathe-amp));
+    rotate: calc(var(--bsm-splash-rot, 0deg) + 1.2deg);
   }
 }
 

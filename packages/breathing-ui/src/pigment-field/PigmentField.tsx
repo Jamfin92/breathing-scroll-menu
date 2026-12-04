@@ -5,6 +5,7 @@ import {
   createField,
   pushWheel,
   renderField,
+  seedEquilibrium,
   setFocus,
   stampPulse,
   stepField,
@@ -51,8 +52,8 @@ export interface PigmentFieldProps {
 const STEP = 1 / 60;
 /** Max steps per frame — caps catch-up after a backgrounded tab. */
 const MAX_STEPS = 4;
-/** Steps run before the first paint so the field opens already alive. */
-const WARMUP_STEPS = 260;
+/** Steps run after analytical equilibrium seeding so filaments form on frame 1. */
+const WARMUP_STEPS = 24;
 /** Seconds for the painted colours to reach a new `accent`/`base`. */
 const COLOR_EASE = 0.3;
 
@@ -61,20 +62,49 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+function parseHexRgb(hex: string): Rgb | null {
+  const s = hex.trim();
+  if (s.length === 7 && s[0] === "#") {
+    const v = Number.parseInt(s.slice(1), 16);
+    if (!Number.isNaN(v)) return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+  }
+  return null;
+}
+
 /**
- * Resolve any CSS colour — including `var(--bsm-*)` references — to RGB by
- * writing it onto a live element and reading the computed value back. Same
- * trick as `PaintSplash`, which is why `var()` props work at all.
+ * Resolve any CSS colour — including `var(--bsm-*)` references — to RGB,
+ * caching lookups so selection changes never force repeated style recalcs.
  */
-function resolveRgb(el: HTMLElement, color: string, fallback: Rgb): Rgb {
-  const prev = el.style.color;
-  el.style.color = color;
-  const computed = getComputedStyle(el).color;
-  el.style.color = prev;
-  const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
-  return match
-    ? { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) }
-    : fallback;
+function resolveRgb(
+  el: HTMLElement,
+  color: string,
+  fallback: Rgb,
+  cache: Map<string, Rgb>,
+): Rgb {
+  const cached = cache.get(color);
+  if (cached) return cached;
+
+  let resolved = parseHexRgb(color);
+  if (!resolved) {
+    const varMatch = /^var\(\s*(--[^,)\s]+)\s*(?:,\s*([^)]+))?\)$/.exec(color.trim());
+    if (varMatch) {
+      const tokenVal = getComputedStyle(el).getPropertyValue(varMatch[1]!).trim();
+      resolved = parseHexRgb(tokenVal);
+    }
+  }
+  if (!resolved) {
+    const prev = el.style.color;
+    el.style.color = color;
+    const computed = getComputedStyle(el).color;
+    el.style.color = prev;
+    const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
+    resolved = match
+      ? { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) }
+      : fallback;
+  }
+
+  cache.set(color, resolved);
+  return resolved;
 }
 
 /**
@@ -109,6 +139,7 @@ export function PigmentField({
   // flips all of them in one frame; easing lets the new colour bleed in.
   const colorsRef = useRef<{ base: Rgb; accent: Rgb } | null>(null);
   const targetColorsRef = useRef<{ base: Rgb; accent: Rgb } | null>(null);
+  const colorCacheRef = useRef<Map<string, Rgb>>(new Map());
   const pendingPulseRef = useRef(false);
 
   configRef.current = config;
@@ -134,9 +165,10 @@ export function PigmentField({
     baseRef.current = base;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const cache = colorCacheRef.current;
     targetColorsRef.current = {
-      base: resolveRgb(canvas, base, { r: 158, g: 27, b: 36 }),
-      accent: resolveRgb(canvas, accent, { r: 212, g: 20, b: 140 }),
+      base: resolveRgb(canvas, base, { r: 158, g: 27, b: 36 }, cache),
+      accent: resolveRgb(canvas, accent, { r: 212, g: 20, b: 140 }, cache),
     };
     // nothing on screen yet — start there rather than easing up from black
     if (!colorsRef.current) {
@@ -173,73 +205,61 @@ export function PigmentField({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const readConfig = (): PigmentFieldConfig => ({
-      ...DEFAULT_PIGMENT_FIELD,
-      ...configRef.current,
-      cols,
-      rows,
-    });
+    let cachedSrcCfg: Partial<PigmentFieldConfig> | undefined = Symbol() as unknown as undefined;
+    let cachedCfg: PigmentFieldConfig = { ...DEFAULT_PIGMENT_FIELD, cols, rows };
+    const readConfig = (): PigmentFieldConfig => {
+      if (configRef.current !== cachedSrcCfg) {
+        cachedSrcCfg = configRef.current;
+        cachedCfg = {
+          ...DEFAULT_PIGMENT_FIELD,
+          ...cachedSrcCfg,
+          cols,
+          rows,
+        };
+      }
+      return cachedCfg;
+    };
 
+    const cache = colorCacheRef.current;
+    cache.clear();
     const resolved = {
-      base: resolveRgb(canvas, baseRef.current, { r: 158, g: 27, b: 36 }),
-      accent: resolveRgb(canvas, accentRef.current, { r: 212, g: 20, b: 140 }),
+      base: resolveRgb(canvas, baseRef.current, { r: 158, g: 27, b: 36 }, cache),
+      accent: resolveRgb(canvas, accentRef.current, { r: 212, g: 20, b: 140 }, cache),
     };
     targetColorsRef.current = resolved;
     colorsRef.current = { base: { ...resolved.base }, accent: { ...resolved.accent } };
 
     const field: FieldState = createField(cols, rows, hashText(String(seed)));
 
-    // Offscreen grid-sized buffer; the upscale to the display canvas is what
-    // gives the field its soft painterly edges — no blur pass needed.
-    const src = document.createElement("canvas");
-    src.width = cols;
-    src.height = rows;
-    const srcCtx = src.getContext("2d");
-    if (!srcCtx) return;
-    const image = srcCtx.createImageData(cols, rows);
-
-    // Deliberately NOT devicePixelRatio-scaled, unlike PaintSplash: the source
-    // is only cols×rows, so a DPR buffer would cost 4× for no visible gain.
-    function resize() {
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.round(rect.width));
-      canvas.height = Math.max(1, Math.round(rect.height));
-    }
+    // Keep the backing buffer at native simulation resolution (cols x rows).
+    // CSS width/height 100% upscales this small texture on the compositor,
+    // avoiding a full-viewport 2D canvas resample and upload every frame.
+    canvas.width = cols;
+    canvas.height = rows;
+    const image = ctx.createImageData(cols, rows);
 
     function paint() {
-      if (!canvas || !ctx || !srcCtx) return;
+      if (!ctx) return;
       const cfg = readConfig();
       const colors = colorsRef.current;
       if (!colors) return;
       renderField(field, cfg, image, colors.base, colors.accent);
-      srcCtx.putImageData(image, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+      ctx.putImageData(image, 0, 0);
     }
 
-    resize();
-    const observer = new ResizeObserver(() => {
-      resize();
-      paint();
-    });
-    observer.observe(canvas);
-
-    // Warm up so the field is already churning on first paint rather than
-    // fading in from an empty grid. The band starts where it belongs instead of
-    // gliding in from the middle.
+    // Seed steady-state density and run a short warmup so the field opens
+    // already swirling without blocking first paint.
     const warmCfg = readConfig();
     setFocus(field, focusRef.current);
     field.focus = field.focusTarget;
+    seedEquilibrium(field, warmCfg);
     stampPulse(field, warmCfg);
     for (let i = 0; i < WARMUP_STEPS; i++) stepField(field, warmCfg, STEP);
     paint();
 
     if (reduceMotion) {
       // Static frame only — no loop, no wheel reactivity.
-      return () => observer.disconnect();
+      return;
     }
 
     const onWheel = (e: WheelEvent) => pushWheel(field, e.deltaY, readConfig());
@@ -302,7 +322,6 @@ export function PigmentField({
 
     return () => {
       cancelAnimationFrame(frame);
-      observer.disconnect();
       window.removeEventListener("wheel", onWheel);
       document.removeEventListener("visibilitychange", onVisibility);
     };

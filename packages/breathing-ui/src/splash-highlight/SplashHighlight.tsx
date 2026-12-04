@@ -1,5 +1,5 @@
 import type { CSSProperties, JSX } from "react";
-import { BLOBS } from "./blobs";
+import { BLOBS, ROUGH_BLOBS } from "./blobs";
 import "./splash-highlight.css";
 
 export interface SplashHighlightProps {
@@ -33,7 +33,8 @@ export function SplashHighlight({
   rough = true,
   className,
 }: SplashHighlightProps): JSX.Element {
-  const variant = BLOBS[Math.abs(seed) % BLOBS.length]!;
+  const idx = Math.abs(seed) % BLOBS.length;
+  const variant = (rough ? ROUGH_BLOBS : BLOBS)[idx]!;
   const rot = ((Math.abs(seed * 2654435761) % 9) - 4) * 1.5; // -6..6 deg, deterministic
   // negative delay = start mid-cycle, so neighbouring blobs are never in step
   const phase = -((Math.abs(seed) % 100) / 100) * BREATHE_DUR;
@@ -57,7 +58,7 @@ export function SplashHighlight({
         } as CSSProperties
       }
     >
-      <g fill={color} filter={rough ? "url(#bsm-rough)" : undefined}>
+      <g fill={color}>
         <path d={variant.body} />
         {variant.drops.map((d, i) => (
           <path key={i} d={d} />
@@ -68,18 +69,10 @@ export function SplashHighlight({
 }
 
 /**
- * Shared SVG filter defs for roughened paint edges.
- * Render once near the app root. Zero `--bsm-rough-scale` to disable.
+ * Retained for API compatibility. Roughened edges are now pre-baked into the
+ * vector geometry in `ROUGH_BLOBS` so animated splashes avoid per-frame
+ * feTurbulence + feDisplacementMap re-rasterization.
  */
-export function RoughFilterDefs(): JSX.Element {
-  return (
-    <svg className="bsm-rough-defs" aria-hidden="true" focusable="false">
-      <defs>
-        <filter id="bsm-rough" x="-25%" y="-25%" width="150%" height="150%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="3" result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </defs>
-    </svg>
-  );
+export function RoughFilterDefs(): JSX.Element | null {
+  return null;
 }

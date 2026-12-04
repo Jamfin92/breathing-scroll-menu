@@ -86,3 +86,61 @@ export const BLOBS: BlobVariant[] = [
     ],
   },
 ];
+
+function hash2d(ix: number, iy: number, seed: number): number {
+  let h = (ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function noise2d(x: number, y: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const a = hash2d(ix, iy, seed) + (hash2d(ix + 1, iy, seed) - hash2d(ix, iy, seed)) * u;
+  const b = hash2d(ix, iy + 1, seed) + (hash2d(ix + 1, iy + 1, seed) - hash2d(ix, iy + 1, seed)) * u;
+  return (a + (b - a) * v) * 2 - 1;
+}
+
+/**
+ * Bake organic displacement directly into a closed M/C/Z SVG path so animated
+ * splashes keep roughened paint edges without per-frame feTurbulence raster.
+ */
+function roughenCubicPath(d: string, stepsPerSegment: number, amp: number, seed: number): string {
+  const nums = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number);
+  if (!nums || nums.length < 8) return d;
+  const pts: string[] = [];
+  let cx = nums[0]!;
+  let cy = nums[1]!;
+  for (let i = 2; i + 5 < nums.length; i += 6) {
+    const x1 = nums[i]!;
+    const y1 = nums[i + 1]!;
+    const x2 = nums[i + 2]!;
+    const y2 = nums[i + 3]!;
+    const x3 = nums[i + 4]!;
+    const y3 = nums[i + 5]!;
+    for (let s = 0; s < stepsPerSegment; s++) {
+      const t = s / stepsPerSegment;
+      const mt = 1 - t;
+      const mt2 = mt * mt;
+      const t2 = t * t;
+      const x = mt2 * mt * cx + 3 * mt2 * t * x1 + 3 * mt * t2 * x2 + t2 * t * x3;
+      const y = mt2 * mt * cy + 3 * mt2 * t * y1 + 3 * mt * t2 * y2 + t2 * t * y3;
+      const dx = (noise2d(x * 0.22, y * 0.22, seed) + 0.5 * noise2d(x * 0.55, y * 0.55, seed + 19)) * amp;
+      const dy = (noise2d(x * 0.22, y * 0.22, seed + 7) + 0.5 * noise2d(x * 0.55, y * 0.55, seed + 31)) * amp;
+      pts.push(`${(x + dx).toFixed(2)},${(y + dy).toFixed(2)}`);
+    }
+    cx = x3;
+    cy = y3;
+  }
+  return pts.length ? `M${pts[0]} L${pts.slice(1).join(" L")} Z` : d;
+}
+
+/** Pre-roughened versions of BLOBS (computed once at module load). */
+export const ROUGH_BLOBS: BlobVariant[] = BLOBS.map((blob, idx) => ({
+  body: roughenCubicPath(blob.body, 7, 1.35, 3 + idx * 17),
+  drops: blob.drops.map((drop, j) => roughenCubicPath(drop, 4, 0.45, 97 + idx * 31 + j * 13)),
+}));
