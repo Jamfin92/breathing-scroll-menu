@@ -8,6 +8,11 @@
   isolation: isolate;
 }
 
+.bsm-backdrop--contained {
+  position: absolute;
+  inset: 0;
+}
+
 .bsm-backdrop > * {
   position: absolute;
   inset: 0;

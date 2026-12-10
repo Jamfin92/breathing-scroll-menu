@@ -4,6 +4,8 @@ import "./grunge-backdrop.css";
 
 export interface GrungeBackdropProps {
   children?: ReactNode;
+  /** Contain inside a positioned parent (`position: absolute`) instead of the viewport (`position: fixed`). Default `false`. */
+  contained?: boolean;
   className?: string;
 }
 
@@ -111,7 +113,11 @@ function getTextures(): BackdropTextures | null {
  * per-frame SVG turbulence rasterization.
  * `children` renders above the texture layers (hero art, ornaments…).
  */
-export function GrungeBackdrop({ children, className }: GrungeBackdropProps): JSX.Element {
+export function GrungeBackdrop({
+  children,
+  contained = false,
+  className,
+}: GrungeBackdropProps): JSX.Element {
   const [textures, setTextures] = useState<BackdropTextures | null>(() => getTextures());
 
   useEffect(() => {
@@ -119,7 +125,12 @@ export function GrungeBackdrop({ children, className }: GrungeBackdropProps): JS
   }, [textures]);
 
   return (
-    <div className={["bsm-backdrop", className].filter(Boolean).join(" ")} aria-hidden="true">
+    <div
+      className={["bsm-backdrop", contained ? "bsm-backdrop--contained" : "", className]
+        .filter(Boolean)
+        .join(" ")}
+      aria-hidden="true"
+    >
       <div className="bsm-backdrop__wash" />
       <div className="bsm-backdrop__mottle" />
       <div

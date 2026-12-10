@@ -14,6 +14,8 @@ export interface UseMenuSelectionOptions {
   cooldownMs?: number;
   /** Set false to detach all input handling (e.g. while a page is open). Default true. */
   enabled?: boolean;
+  /** Focus the menu container automatically when enabled. Default true. */
+  autoFocus?: boolean;
 }
 
 export interface UseMenuSelectionResult {
@@ -51,6 +53,7 @@ export function useMenuSelection(opts: UseMenuSelectionOptions): UseMenuSelectio
     wheelStep = 60,
     cooldownMs = 150,
     enabled = true,
+    autoFocus = true,
   } = opts;
 
   const containerRef = useRef<HTMLElement | null>(null);
@@ -101,8 +104,8 @@ export function useMenuSelection(opts: UseMenuSelectionOptions): UseMenuSelectio
 
   // focus the menu when (re)enabled so keys work immediately
   useEffect(() => {
-    if (enabled) containerRef.current?.focus({ preventScroll: true });
-  }, [enabled]);
+    if (enabled && autoFocus) containerRef.current?.focus({ preventScroll: true });
+  }, [enabled, autoFocus]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!enabled) return;

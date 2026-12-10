@@ -72,3 +72,36 @@
   background: var(--bsm-ink);
   border-radius: 2px;
 }
+
+.bsm-hud--contained {
+  position: absolute;
+  right: clamp(0.65rem, 3.5%, 2rem);
+  bottom: clamp(0.65rem, 3.5%, 1.75rem);
+  min-width: clamp(8.5rem, 34%, 13rem);
+  max-width: calc(100% - 1.5rem);
+}
+
+.bsm-hud--contained .bsm-hud__row {
+  gap: 1em;
+  padding: 0.3em 0.15em 0.35em;
+}
+
+.bsm-hud--contained .bsm-hud__label {
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+}
+
+.bsm-hud--contained .bsm-hud__value {
+  font-size: 1.05rem;
+}
+
+.bsm-hud--contained .bsm-hud__hints {
+  gap: 0.75em;
+  margin-top: 0.5em;
+  font-size: 0.6rem;
+}
+
+.bsm-hud--contained .bsm-hud__key {
+  font-size: 0.56rem;
+  padding: 0.2em 0.4em;
+}

@@ -48,11 +48,14 @@ export function PaintSplash({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || typeof canvas.getContext !== "function") return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? Boolean(window.matchMedia("(prefers-reduced-motion: reduce)")?.matches)
+        : false;
     const c: PaintSplashConfig = {
       ...DEFAULT_PAINT_SPLASH,
       ...config,
@@ -71,7 +74,7 @@ export function PaintSplash({
     // Resolve the color through the canvas element once per mount/color change.
     const prevColor = canvas.style.color;
     canvas.style.color = color;
-    const computed = getComputedStyle(canvas).color;
+    const computed = typeof getComputedStyle === "function" ? getComputedStyle(canvas).color : "";
     canvas.style.color = prevColor;
     const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
     const rgb = match
@@ -168,11 +171,13 @@ export function PaintSplash({
     }
 
     resize();
-    resizeObserverRef.current = new ResizeObserver(() => {
-      resize();
-      if (reduceMotion) drawSplash(0);
-    });
-    resizeObserverRef.current.observe(canvas);
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserverRef.current = new ResizeObserver(() => {
+        resize();
+        if (reduceMotion) drawSplash(0);
+      });
+      resizeObserverRef.current.observe(canvas);
+    }
 
     function drawSplash(time: number) {
       if (!ctx || width <= 0 || height <= 0) return;
@@ -260,10 +265,11 @@ export function PaintSplash({
       ctx.restore();
     }
 
-    if (reduceMotion) {
+    if (reduceMotion || typeof requestAnimationFrame !== "function") {
       drawSplash(0);
       return () => {
         resizeObserverRef.current?.disconnect();
+        resizeObserverRef.current = null;
       };
     }
 
@@ -287,6 +293,7 @@ export function PaintSplash({
     return () => {
       cancelAnimationFrame(animFrameRef.current);
       resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [color, active, seed, config]);

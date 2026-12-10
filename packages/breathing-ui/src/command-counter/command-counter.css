@@ -89,3 +89,20 @@
     animation: none;
   }
 }
+
+.bsm-counter--contained {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.bsm-counter--contained .bsm-counter__stack {
+  font-size: max(3.5rem, min(42cqh, 30cqw));
+}
+
+.bsm-counter--contained .bsm-counter__label {
+  font-size: clamp(0.65rem, min(3.2cqh, 2.8cqw), 1.4rem);
+  bottom: calc(clamp(0.65rem, 3.5cqh, 1.75rem) + clamp(5.4rem, 17cqh, 7.5rem));
+  right: clamp(0.65rem, 3.5cqw, 2rem);
+}

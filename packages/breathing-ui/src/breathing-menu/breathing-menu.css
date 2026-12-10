@@ -183,3 +183,39 @@
 .bsm-menu--leveled .bsm-menu__item.is-selected.ink-dark {
   text-shadow: none;
 }
+
+/* ===== contained mode (embedded inside a sized artboard/frame) ===== */
+
+.bsm-menu--contained {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  --bsm-leveled-font: clamp(0.75rem, min(3.3cqw, 3.5cqh), 1.5rem);
+  --bsm-leveled-font-sel: clamp(1.8rem, min(7.8cqw, 8.2cqh), 3.5rem);
+}
+
+.bsm-menu--contained .bsm-menu__list {
+  padding: 0 0 0 clamp(0.75rem, 6cqw, 2.5rem);
+}
+
+.bsm-menu--contained:not(.bsm-menu--leveled) .bsm-menu__item {
+  font-size: clamp(1.25rem, min(8.2cqh, 6.4cqw), 4.5rem);
+}
+
+.bsm-menu--contained .bsm-tagline {
+  font-size: clamp(0.45rem, 1.8cqh, 0.72rem);
+}
+
+.bsm-menu--contained.bsm-menu--leveled .bsm-menu__label {
+  gap: 0.45em;
+}
+
+.bsm-menu--contained.bsm-menu--leveled .bsm-menu__splash-slot {
+  left: -4cqw;
+  width: 80cqw;
+}
+
+.bsm-menu--contained.bsm-menu--leveled .bsm-menu__subtitle {
+  font-size: clamp(0.45rem, 1.8cqw, 0.68rem);
+}

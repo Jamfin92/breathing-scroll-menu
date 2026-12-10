@@ -25,6 +25,10 @@ export interface BreathingMenuProps {
   disabled?: boolean;
   /** Visual style. Defaults to "breathing". */
   variant?: BreathingMenuVariant;
+  /** Scale layout to a sized parent container (`container-type: size`) instead of viewport units. Default `false`. */
+  contained?: boolean;
+  /** Automatically focus the menu on mount, enable, and variant switch. Default `true`. */
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -53,6 +57,8 @@ export function BreathingMenu({
   onConfirm,
   disabled = false,
   variant = "breathing",
+  contained = false,
+  autoFocus = true,
   className,
 }: BreathingMenuProps): JSX.Element {
   const leveled = variant === "leveled";
@@ -69,19 +75,21 @@ export function BreathingMenu({
     onChange: (next) => onSelect(items[next]!.id),
     onConfirm: () => onConfirm(items[selectedIndex]!.id),
     enabled: !disabled,
+    autoFocus,
   });
 
   // a variant switch usually comes from an external control that took
   // focus on click — reclaim it so keys keep driving the menu
   useEffect(() => {
-    if (!disabled) containerRef.current?.focus({ preventScroll: true });
-  }, [variant, disabled, containerRef]);
+    if (autoFocus && !disabled) containerRef.current?.focus({ preventScroll: true });
+  }, [variant, disabled, autoFocus, containerRef]);
 
   return (
     <nav
       className={[
         "bsm-menu",
         leveled ? "bsm-menu--leveled" : "",
+        contained ? "bsm-menu--contained" : "",
         disabled ? "is-disabled" : "",
         className ?? "",
       ]

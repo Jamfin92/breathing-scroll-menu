@@ -15,6 +15,8 @@ export interface HudHint {
 export interface HudPanelProps {
   stats: HudStat[];
   hints?: HudHint[];
+  /** Scale offsets and width to a sized parent container instead of viewport units. Default `false`. */
+  contained?: boolean;
   className?: string;
 }
 
@@ -22,9 +24,18 @@ export interface HudPanelProps {
  * Bottom-right HUD: bordered stat rows (small caps label, big
  * right-aligned serif value) and boxed key-hint chips.
  */
-export function HudPanel({ stats, hints, className }: HudPanelProps): JSX.Element {
+export function HudPanel({
+  stats,
+  hints,
+  contained = false,
+  className,
+}: HudPanelProps): JSX.Element {
   return (
-    <aside className={["bsm-hud", className].filter(Boolean).join(" ")}>
+    <aside
+      className={["bsm-hud", contained ? "bsm-hud--contained" : "", className]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <dl className="bsm-hud__stats">
         {stats.map((s) => (
           <div className="bsm-hud__row" key={s.label}>

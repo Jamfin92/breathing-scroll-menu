@@ -58,8 +58,8 @@ const WARMUP_STEPS = 24;
 const COLOR_EASE = 0.3;
 
 function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return Boolean(window.matchMedia("(prefers-reduced-motion: reduce)")?.matches);
 }
 
 function parseHexRgb(hex: string): Rgb | null {
@@ -85,7 +85,7 @@ function resolveRgb(
   if (cached) return cached;
 
   let resolved = parseHexRgb(color);
-  if (!resolved) {
+  if (!resolved && typeof getComputedStyle === "function") {
     const varMatch = /^var\(\s*(--[^,)\s]+)\s*(?:,\s*([^)]+))?\)$/.exec(color.trim());
     if (varMatch) {
       const tokenVal = getComputedStyle(el).getPropertyValue(varMatch[1]!).trim();
@@ -93,14 +93,18 @@ function resolveRgb(
     }
   }
   if (!resolved) {
-    const prev = el.style.color;
-    el.style.color = color;
-    const computed = getComputedStyle(el).color;
-    el.style.color = prev;
-    const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
-    resolved = match
-      ? { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) }
-      : fallback;
+    if (typeof getComputedStyle === "function") {
+      const prev = el.style.color;
+      el.style.color = color;
+      const computed = getComputedStyle(el).color;
+      el.style.color = prev;
+      const match = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(computed);
+      resolved = match
+        ? { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) }
+        : fallback;
+    } else {
+      resolved = fallback;
+    }
   }
 
   cache.set(color, resolved);
@@ -150,12 +154,15 @@ export function PigmentField({
   // Track the OS preference live: PaintSplash reads it once at setup, so a
   // mid-session toggle does nothing there until remount. This one reacts.
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
     const onChange = (e: MediaQueryListEvent) => setReduceMotion(e.matches);
-    setReduceMotion(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    setReduceMotion(Boolean(mq.matches));
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
   }, []);
 
   // Re-resolve colours whenever they change; the loop eases colorsRef toward
@@ -201,9 +208,11 @@ export function PigmentField({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || typeof canvas.getContext !== "function") return;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx || typeof ctx.createImageData !== "function" || typeof ctx.putImageData !== "function") {
+      return;
+    }
 
     let cachedSrcCfg: Partial<PigmentFieldConfig> | undefined = Symbol() as unknown as undefined;
     let cachedCfg: PigmentFieldConfig = { ...DEFAULT_PIGMENT_FIELD, cols, rows };
@@ -257,7 +266,7 @@ export function PigmentField({
     for (let i = 0; i < WARMUP_STEPS; i++) stepField(field, warmCfg, STEP);
     paint();
 
-    if (reduceMotion) {
+    if (reduceMotion || typeof requestAnimationFrame !== "function") {
       // Static frame only — no loop, no wheel reactivity.
       return;
     }
